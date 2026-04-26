@@ -98,7 +98,7 @@ namespace FxcmCli
             }
             if (ConnectionType != "demo" && ConnectionType != "real")
             {
-                throw new InvalidOperationException("connectionType must be 'Demo' or 'real'.");
+                throw new InvalidOperationException("connectionType must be 'demo' or 'real'.");
             }
         }
     }

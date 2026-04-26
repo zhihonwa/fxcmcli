@@ -223,7 +223,8 @@ namespace FxcmCli
                 if (tradesTable != null && tradesTable.findRow(id, out tradeRow))
                 {
                     var instrument = _sessionManager.TableManager.FindInstrument(tradeRow.OfferID) ?? tradeRow.OfferID;
-                    PrintTradeInfo(id, instrument, tradeRow.BuySell, tradeRow.Amount, tradeRow.OpenRate, tradeRow.OpenTime, tradeRow.GrossPL);
+                    var grossPL = CalcFloatingPL(tradeRow.OfferID, instrument, tradeRow.BuySell, tradeRow.Amount, tradeRow.OpenRate);
+                    PrintTradeInfo(id, instrument, tradeRow.BuySell, tradeRow.Amount, tradeRow.OpenRate, tradeRow.OpenTime, grossPL);
                     return;
                 }
 
@@ -248,12 +249,12 @@ namespace FxcmCli
             }
             else
             {
-                // Fallback 模式：使用 FindTradeInfo
                 var tradeInfo = _sessionManager.FindTradeInfo(id);
                 if (tradeInfo != null)
                 {
                     var instrument = _sessionManager.FindInstrumentByOfferId(tradeInfo.OfferId) ?? tradeInfo.OfferId;
-                    PrintTradeInfo(id, instrument, tradeInfo.BuySell, tradeInfo.Amount, tradeInfo.OpenRate, tradeInfo.OpenTime, tradeInfo.GrossPL);
+                    var grossPL = CalcFloatingPL(tradeInfo.OfferId, instrument, tradeInfo.BuySell, tradeInfo.Amount, tradeInfo.OpenRate);
+                    PrintTradeInfo(id, instrument, tradeInfo.BuySell, tradeInfo.Amount, tradeInfo.OpenRate, tradeInfo.OpenTime, grossPL);
                     return;
                 }
 
@@ -950,6 +951,23 @@ namespace FxcmCli
                 Console.WriteLine($"error: Instrument '{input}' not found. Use 'offers' to list available instruments.");
             }
             return null;
+        }
+
+        private double CalcFloatingPL(string offerId, string instrument, string buySell, int amount, double openRate)
+        {
+            var (bid, ask) = _sessionManager.GetOfferPriceLive(offerId);
+            if (bid <= 0 || ask <= 0) return 0;
+
+            double currentPrice = buySell == "B" ? bid : ask;
+            double diff = buySell == "B" ? currentPrice - openRate : openRate - currentPrice;
+
+            double plInQuoteCurrency = diff * amount;
+
+            if (!InstrumentResolver.IsQuoteCurrencyUsd(instrument))
+            {
+                return plInQuoteCurrency / currentPrice;
+            }
+            return plInQuoteCurrency;
         }
 
         /// <summary>
