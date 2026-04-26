@@ -1,2 +1,0 @@
-repo,file_count,node_count,edge_count,flow_detection_seconds,community_detection_seconds,search_avg_ms,nodes_per_second
-fastapi,1129,6303,27301,0.339,2.175,5.4,18567
