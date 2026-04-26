@@ -23,6 +23,7 @@ Thumbs.db
 ## NuGet
 *.nupkg
 
-## App config (contains credentials - use appsettings.json as template)
-# Uncomment if you don't want to track credentials:
-# appsettings.json
+## App config (contains credentials)
+appsettings.json
+# Added by code-review-graph
+.code-review-graph/

@@ -1,5 +1,8 @@
+#nullable enable
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using fxcore2;
 
@@ -7,10 +10,10 @@ namespace FxcmCli
 {
     public class TradeInfo
     {
-        public string TradeId { get; set; }
-        public string OfferId { get; set; }
-        public string BuySell { get; set; }
-        public string OpenOrderID { get; set; }
+        public string TradeId { get; set; } = "";
+        public string OfferId { get; set; } = "";
+        public string BuySell { get; set; } = "";
+        public string OpenOrderID { get; set; } = "";
         public int Amount { get; set; }
         public double OpenRate { get; set; }
         public DateTime OpenTime { get; set; }
@@ -21,9 +24,36 @@ namespace FxcmCli
 
     public class LinkedOrderInfo
     {
-        public string OrderId { get; set; }
-        public string Type { get; set; }
+        public string OrderId { get; set; } = "";
+        public string Type { get; set; } = "";
         public double Rate { get; set; }
+    }
+
+    public static class InstrumentResolver
+    {
+        public static List<string> GetCandidates(string instrument)
+        {
+            var candidates = new List<string> { instrument };
+            if (!instrument.Contains('/'))
+            {
+                for (int i = 3; i <= 4 && i < instrument.Length; i++)
+                {
+                    candidates.Add(instrument.Substring(0, i) + "/" + instrument.Substring(i));
+                }
+            }
+            return candidates;
+        }
+
+        public static bool IsQuoteCurrencyUsd(string instrument)
+        {
+            var slashIdx = instrument.IndexOf('/');
+            if (slashIdx >= 0 && slashIdx + 1 < instrument.Length)
+            {
+                var quoteCurrency = instrument.Substring(slashIdx + 1).Trim();
+                return quoteCurrency.Equals("USD", StringComparison.OrdinalIgnoreCase);
+            }
+            return false;
+        }
     }
 
     public class SessionManager : IO2GSessionStatus, IDisposable
@@ -33,22 +63,19 @@ namespace FxcmCli
         private readonly ResponseHandler _responseHandler;
         private bool _loggedIn;
 
-        // 品种名→OfferID 映射缓存（不依赖 TableManager）
         private readonly Dictionary<string, string> _instrumentMap = new(StringComparer.OrdinalIgnoreCase);
+        private readonly Dictionary<string, string> _offerIdToInstrumentMap = new();
+        private readonly ConcurrentDictionary<string, (double Bid, double Ask)> _offerPriceCache = new();
 
-        // OfferID→(Bid,Ask) 报价缓存
-        private readonly Dictionary<string, (double Bid, double Ask)> _offerPriceCache = new();
-
-        // 缓存的 AccountID
-        private string _accountId;
+        private string? _accountId;
 
         public O2GSession Session => _session;
         public ResponseHandler ResponseHandler => _responseHandler;
-        public TableManager TableManager { get; private set; }
-        public string AccountId => _accountId;
+        public TableManager? TableManager { get; private set; }
+        public string? AccountId => _accountId;
         public bool IsLoggedIn => _loggedIn;
-        public string ConnectionUrl { get; private set; }
-        public string ConnectionType { get; private set; }
+        public string? ConnectionUrl { get; private set; }
+        public string? ConnectionType { get; private set; }
 
         public SessionManager()
         {
@@ -90,7 +117,6 @@ namespace FxcmCli
 
             LoadInstrumentMap();
 
-            // 设置 ResponseHandler 的查找表（OfferID→Instrument 反向映射）
             var offerIdToInstrument = new Dictionary<string, string>();
             foreach (var kv in _instrumentMap)
             {
@@ -127,7 +153,7 @@ namespace FxcmCli
         /// <summary>
         /// 刷新指定表格数据（仅在无 TableManager 时使用）
         /// </summary>
-        public void RefreshTable(O2GTableType tableType, List<string> watchList = null, string tradeInstrument = null)
+        public void RefreshTable(O2GTableType tableType, List<string>? watchList = null, string? tradeInstrument = null)
         {
             var factory = _session.getRequestFactory();
             if (factory == null)
@@ -161,10 +187,8 @@ namespace FxcmCli
         /// </summary>
         private void LoadInstrumentMap()
         {
-            // 优先从 TableManager 获取
             if (TableManager != null)
             {
-                // 从 TableManager 获取 AccountID
                 var table = TableManager.GetTable(O2GTableType.Accounts);
                 if (table != null)
                 {
@@ -174,6 +198,20 @@ namespace FxcmCli
                     if (accountsTable.getNextRow(iterator, out row))
                     {
                         _accountId = row.AccountID;
+                    }
+                }
+
+                var offersTable = TableManager.GetTable(O2GTableType.Offers);
+                if (offersTable != null)
+                {
+                    var offers = (O2GOffersTable)offersTable;
+                    var iter = new O2GTableIterator();
+                    O2GOfferTableRow offerRow;
+                    while (offers.getNextRow(iter, out offerRow))
+                    {
+                        _instrumentMap[offerRow.Instrument] = offerRow.OfferID;
+                        _offerIdToInstrumentMap[offerRow.OfferID] = offerRow.Instrument;
+                        _offerPriceCache[offerRow.OfferID] = (offerRow.Bid, offerRow.Ask);
                     }
                 }
                 return;
@@ -198,6 +236,7 @@ namespace FxcmCli
                         {
                             var row = reader.getRow(i);
                             _instrumentMap[row.Instrument] = row.OfferID;
+                            _offerIdToInstrumentMap[row.OfferID] = row.Instrument;
                             _offerPriceCache[row.OfferID] = (row.Bid, row.Ask);
                         }
                     }
@@ -227,27 +266,23 @@ namespace FxcmCli
         /// <summary>
         /// 查找品种的 OfferID（支持 EUR/USD、EURUSD 格式）
         /// </summary>
-        public string FindOfferId(string instrument)
+        public string? FindOfferId(string instrument)
         {
-            // 1. 直接匹配
             if (_instrumentMap.TryGetValue(instrument, out var offerId))
             {
                 return offerId;
             }
 
-            // 2. 从 TableManager 查找
             if (TableManager != null)
             {
                 var id = TableManager.FindOfferId(instrument);
                 if (id != null) return id;
             }
 
-            // 3. 无斜杠时尝试插入 '/'（EURUSD -> EUR/USD）
             if (!instrument.Contains('/'))
             {
-                for (int i = 3; i <= 4 && i < instrument.Length; i++)
+                foreach (var candidate in InstrumentResolver.GetCandidates(instrument).Skip(1))
                 {
-                    var candidate = instrument.Substring(0, i) + "/" + instrument.Substring(i);
                     if (_instrumentMap.TryGetValue(candidate, out offerId))
                     {
                         return offerId;
@@ -274,11 +309,11 @@ namespace FxcmCli
         /// <summary>
         /// 通过 OfferID 反向查找品种名
         /// </summary>
-        public string FindInstrumentByOfferId(string offerId)
+        public string? FindInstrumentByOfferId(string offerId)
         {
-            foreach (var kv in _instrumentMap)
+            if (_offerIdToInstrumentMap.TryGetValue(offerId, out var instrument))
             {
-                if (kv.Value == offerId) return kv.Key;
+                return instrument;
             }
             if (TableManager != null)
             {
@@ -385,7 +420,7 @@ namespace FxcmCli
         /// <summary>
         /// 获取账户的 BaseUnitSize
         /// </summary>
-        public int GetBaseUnitSize(string offerId)
+        public int GetBaseUnitSize(string? offerId)
         {
             // 从 TableManager 获取
             if (TableManager != null)
@@ -431,7 +466,7 @@ namespace FxcmCli
         /// <summary>
         /// 查找指定 TradeID 的 OfferID 和 BuySell
         /// </summary>
-        public TradeInfo FindTradeInfo(string tradeId)
+        public TradeInfo? FindTradeInfo(string tradeId)
         {
             // 从 TableManager 获取
             if (TableManager != null)
@@ -532,7 +567,7 @@ namespace FxcmCli
         /// <summary>
         /// 获取所有 open trades（可选按 instrument 过滤），支持 TableManager 和 fallback 模式
         /// </summary>
-        public List<TradeInfo> GetAllTrades(string instrument = null)
+        public List<TradeInfo> GetAllTrades(string? instrument = null)
         {
             var result = new List<TradeInfo>();
 
@@ -589,7 +624,7 @@ namespace FxcmCli
         /// <summary>
         /// 获取所有 pending orders（可选按 instrument 过滤），支持 TableManager 和 fallback 模式
         /// </summary>
-        public List<string> GetAllOrderIds(string instrument = null)
+        public List<string> GetAllOrderIds(string? instrument = null)
         {
             var result = new List<string>();
 
@@ -719,7 +754,7 @@ namespace FxcmCli
         /// <summary>
         /// 创建表格刷新请求（自动选择 ByAccount 或普通方式）
         /// </summary>
-        private O2GRequest CreateRefreshRequest(O2GRequestFactory factory, O2GTableType tableType)
+        private O2GRequest? CreateRefreshRequest(O2GRequestFactory factory, O2GTableType tableType)
         {
             var needsAccount = tableType == O2GTableType.Orders ||
                                tableType == O2GTableType.Trades ||
@@ -735,9 +770,9 @@ namespace FxcmCli
 
         private string ResolveInstrumentName(string offerId)
         {
-            foreach (var kv in _instrumentMap)
+            if (_offerIdToInstrumentMap.TryGetValue(offerId, out var instrument))
             {
-                if (kv.Value == offerId) return kv.Key;
+                return instrument;
             }
             return offerId;
         }

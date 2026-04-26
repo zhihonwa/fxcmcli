@@ -1,6 +1,12 @@
 using System;
 using FxcmCli;
 
+Console.CancelKeyPress += (sender, e) =>
+{
+    e.Cancel = true;
+    Console.WriteLine("\nUse 'exit' or 'quit' to close the session gracefully.");
+};
+
 if (args.Length == 0)
 {
     PrintHelp();
@@ -69,7 +75,15 @@ switch (command)
 
 void RunSession(FxcmConfig config)
 {
-    config.Validate();
+    try
+    {
+        config.Validate();
+    }
+    catch (InvalidOperationException ex)
+    {
+        Console.WriteLine($"Error: {ex.Message}");
+        return;
+    }
 
     Console.WriteLine("FXCM ForexConnect API CLI (C#)");
 

@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Threading;
@@ -7,7 +8,7 @@ namespace FxcmCli
 {
     public class TableManager : IO2GTableManagerListener, IO2GTableListener, IDisposable
     {
-        private O2GTableManager _tableManager;
+        private O2GTableManager? _tableManager;
         private readonly O2GSession _session;
         private readonly EventWaitHandle _loadedEvent = new(false, EventResetMode.AutoReset);
         private bool _isLoaded;
@@ -24,7 +25,7 @@ namespace FxcmCli
             return _loadedEvent.WaitOne(timeoutMs) && _isLoaded;
         }
 
-        public void PrintOffers(List<string> watchList = null)
+        public void PrintOffers(List<string>? watchList = null)
         {
             var table = GetTable(O2GTableType.Offers);
             if (table == null) return;
@@ -83,7 +84,7 @@ namespace FxcmCli
             }
         }
 
-        public void PrintOrders(string instrument = null)
+        public void PrintOrders(string? instrument = null)
         {
             var table = GetTable(O2GTableType.Orders);
             if (table == null) return;
@@ -104,7 +105,7 @@ namespace FxcmCli
             }
         }
 
-        public void PrintTrades(string instrument = null)
+        public void PrintTrades(string? instrument = null)
         {
             var table = GetTable(O2GTableType.Trades);
             if (table == null) return;
@@ -126,7 +127,7 @@ namespace FxcmCli
             }
         }
 
-        public void PrintClosedTrades(string instrument = null, int limit = 0)
+        public void PrintClosedTrades(string? instrument = null, int limit = 0)
         {
             var table = GetTable(O2GTableType.ClosedTrades);
             if (table == null) return;
@@ -170,7 +171,7 @@ namespace FxcmCli
         /// <summary>
         /// 查找指定 OfferID 的品种名称
         /// </summary>
-        public string FindInstrument(string offerId)
+        public string? FindInstrument(string offerId)
         {
             var table = GetTable(O2GTableType.Offers);
             if (table == null) return null;
@@ -206,7 +207,7 @@ namespace FxcmCli
         /// <summary>
         /// 获取指定品种的 OfferID（支持 EUR/USD 和 EURUSD 格式）
         /// </summary>
-        public string FindOfferId(string instrument)
+        public string? FindOfferId(string instrument)
         {
             if (_tableManager == null) return null;
 
@@ -214,16 +215,7 @@ namespace FxcmCli
             if (table == null) return null;
 
             var offersTable = (O2GOffersTable)table;
-
-            // 构建候选匹配列表：原始输入 + 插入 '/' 的变体
-            var candidates = new List<string> { instrument };
-            if (!instrument.Contains('/'))
-            {
-                for (int i = 3; i <= 4 && i < instrument.Length; i++)
-                {
-                    candidates.Add(instrument.Substring(0, i) + "/" + instrument.Substring(i));
-                }
-            }
+            var candidates = InstrumentResolver.GetCandidates(instrument);
 
             var iterator = new O2GTableIterator();
             O2GOfferTableRow row;
@@ -241,7 +233,7 @@ namespace FxcmCli
             return null;
         }
 
-        internal O2GTable GetTable(O2GTableType type)
+        internal O2GTable? GetTable(O2GTableType type)
         {
             if (_tableManager == null)
             {

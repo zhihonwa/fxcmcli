@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -89,18 +90,15 @@ namespace FxcmCli
         {
             if (string.IsNullOrEmpty(Login) || Login == "YOUR_ACCOUNT")
             {
-                Console.WriteLine("Error: Login not configured. Use --login or set Login in appsettings.json.");
-                Environment.Exit(1);
+                throw new InvalidOperationException("Login not configured. Use --login or set Login in appsettings.json.");
             }
             if (string.IsNullOrEmpty(Password) || Password == "YOUR_PASSWORD")
             {
-                Console.WriteLine("Error: Password not configured. Use --password or set Password in appsettings.json.");
-                Environment.Exit(1);
+                throw new InvalidOperationException("Password not configured. Use --password or set Password in appsettings.json.");
             }
             if (ConnectionType != "Demo" && ConnectionType != "Real")
             {
-                Console.WriteLine("Error: ConnectionType must be 'Demo' or 'Real'.");
-                Environment.Exit(1);
+                throw new InvalidOperationException("ConnectionType must be 'Demo' or 'Real'.");
             }
         }
     }

@@ -1,4 +1,6 @@
+#nullable enable
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading;
 using fxcore2;
@@ -16,60 +18,27 @@ namespace FxcmCli
         /// </summary>
         public bool LiveQuotesEnabled { get; set; } = false;
 
-        /// <summary>
-        /// 控制是否输出 Command completed 消息（登录期间抑制）
-        /// </summary>
         public bool SuppressCommandResponse { get; set; }
 
-        /// <summary>
-        /// 控制是否抑制 onRequestCompleted 中的表格输出（登录/初始化期间抑制）
-        /// </summary>
         public bool SuppressTableOutput { get; set; }
 
-        /// <summary>
-        /// Offers 输出过滤列表（null 表示不过滤）
-        /// </summary>
-        public List<string> OfferFilter { get; set; }
+        public List<string>? OfferFilter { get; set; }
 
-        /// <summary>
-        /// Trades 输出过滤 instrument（null 表示不过滤）
-        /// </summary>
-        public string TradeInstrumentFilter { get; set; }
+        public string? TradeInstrumentFilter { get; set; }
 
-        /// <summary>
-        /// Orders 输出过滤 instrument（null 表示不过滤）
-        /// </summary>
-        public string OrderInstrumentFilter { get; set; }
+        public string? OrderInstrumentFilter { get; set; }
 
-        /// <summary>
-        /// ClosedTrades 输出过滤 instrument（null 表示不过滤）
-        /// </summary>
-        public string ClosedTradeInstrumentFilter { get; set; }
+        public string? ClosedTradeInstrumentFilter { get; set; }
 
-        /// <summary>
-        /// ClosedTrades 输出限制记录数量（0 表示不限制）
-        /// </summary>
         public int ClosedTradeLimit { get; set; }
 
-        /// <summary>
-        /// OfferID→Instrument 查找表（由 SessionManager 设置）
-        /// </summary>
-        public Dictionary<string, string> InstrumentLookup { get; set; }
+        public Dictionary<string, string>? InstrumentLookup { get; set; }
 
-        /// <summary>
-        /// OfferID→(Bid,Ask) 查找函数（由 SessionManager 设置）
-        /// </summary>
-        public Func<string, (double Bid, double Ask)> OfferPriceLookup { get; set; }
+        public Func<string, (double Bid, double Ask)>? OfferPriceLookup { get; set; }
 
-        /// <summary>
-        /// 账户 BaseUnitSize（由 SessionManager 设置，用于计算 MinMargin）
-        /// </summary>
         public int AccountBaseUnitSize { get; set; }
 
-        /// <summary>
-        /// OfferID→(Bid,Ask) 实时报价缓存（由 SessionManager 设置，onTablesUpdates 更新）
-        /// </summary>
-        public Dictionary<string, (double Bid, double Ask)> OfferPriceCache { get; set; }
+        public ConcurrentDictionary<string, (double Bid, double Ask)>? OfferPriceCache { get; set; }
 
         public ResponseHandler(O2GSession session)
         {
@@ -79,7 +48,7 @@ namespace FxcmCli
         /// <summary>
         /// 发送请求并等待响应完成
         /// </summary>
-        public O2GResponse SendRequestAndWait(O2GRequest request, int timeoutMs = 10000)
+        public O2GResponse? SendRequestAndWait(O2GRequest request, int timeoutMs = 10000)
         {
             var requestId = request.RequestID;
             var waitHandle = new EventWaitHandle(false, EventResetMode.AutoReset);
@@ -97,10 +66,11 @@ namespace FxcmCli
                 {
                     _requestEvents.Remove(requestId);
                 }
+                waitHandle.Dispose();
                 return null;
             }
 
-            O2GResponse response = null;
+            O2GResponse? response = null;
             lock (_responses)
             {
                 if (_responses.TryGetValue(requestId, out var resp))
@@ -114,6 +84,7 @@ namespace FxcmCli
             {
                 _requestEvents.Remove(requestId);
             }
+            waitHandle.Dispose();
 
             return response;
         }
@@ -341,15 +312,16 @@ namespace FxcmCli
             double currentPrice = trade.BuySell == "B" ? bid : ask;
             double diff = trade.BuySell == "B" ? currentPrice - trade.OpenRate : trade.OpenRate - currentPrice;
 
-            // 计算以报价货币为单位的 PL，然后转换为 USD
             double plInQuoteCurrency = diff * trade.Amount;
 
-            // 判断报价货币是否为 USD：Ask 价格 > 10 通常是 JPY 等非 USD 报价
-            // 对于 USD/JPY 等，PL 需要除以当前汇率转换为 USD
-            // 对于 EUR/USD 等，PL 已经是 USD
-            if (ask > 10)
+            string? instrument = null;
+            if (InstrumentLookup != null && InstrumentLookup.TryGetValue(trade.OfferID, out var instr))
             {
-                // 非 USD 报价货币（如 JPY），需要除以当前汇率
+                instrument = instr;
+            }
+
+            if (instrument != null && !InstrumentResolver.IsQuoteCurrencyUsd(instrument))
+            {
                 return plInQuoteCurrency / currentPrice;
             }
             return plInQuoteCurrency;

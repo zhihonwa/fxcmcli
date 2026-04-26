@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using fxcore2;
@@ -217,8 +218,7 @@ namespace FxcmCli
 
             if (_sessionManager.TableManager != null)
             {
-                // 先尝试在 Trades 表中查找
-                var tradesTable = (O2GTradesTable)_sessionManager.Session.getTableManager().getTable(O2GTableType.Trades);
+                var tradesTable = (O2GTradesTable?)_sessionManager.TableManager.GetTable(O2GTableType.Trades);
                 O2GTradeTableRow tradeRow;
                 if (tradesTable != null && tradesTable.findRow(id, out tradeRow))
                 {
@@ -227,8 +227,7 @@ namespace FxcmCli
                     return;
                 }
 
-                // 再尝试在 Orders 表中查找
-                var ordersTable = (O2GOrdersTable)_sessionManager.Session.getTableManager().getTable(O2GTableType.Orders);
+                var ordersTable = (O2GOrdersTable?)_sessionManager.TableManager.GetTable(O2GTableType.Orders);
                 O2GOrderTableRow orderRow;
                 if (ordersTable != null && ordersTable.findRow(id, out orderRow))
                 {
@@ -265,7 +264,7 @@ namespace FxcmCli
         private void PrintTradeInfo(string id, string instrument, string buySell, int amount, double openRate, DateTime openTime, double grossPL)
         {
             double stopRate = 0, limitRate = 0;
-            string stopOrderId = null, limitOrderId = null;
+            string? stopOrderId = null, limitOrderId = null;
             var linkedOrders = _sessionManager.FindLinkedOrders(id);
             foreach (var ord in linkedOrders)
             {
@@ -538,7 +537,7 @@ namespace FxcmCli
             }
         }
 
-        private void CloseAllTradesAndOrders(string instrument)
+        private void CloseAllTradesAndOrders(string? instrument)
         {
             var factory = _sessionManager.Session.getRequestFactory();
             if (factory == null)
@@ -921,7 +920,7 @@ namespace FxcmCli
         /// <summary>
         /// 解析 OfferID：支持品种名称（EUR/USD、EURUSD）或直接 OfferID
         /// </summary>
-        private string ResolveOfferId(string input)
+        private string? ResolveOfferId(string input)
         {
             // 尝试从 SessionManager 按品种名称查找
             var offerId = _sessionManager.FindOfferId(input);
@@ -956,7 +955,7 @@ namespace FxcmCli
         /// <summary>
         /// 获取第一个账户的 AccountID
         /// </summary>
-        private string GetFirstAccountId()
+        private string? GetFirstAccountId()
         {
             // 优先使用 SessionManager 缓存的 AccountID
             if (!string.IsNullOrEmpty(_sessionManager.AccountId))

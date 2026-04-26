@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -10,14 +11,22 @@ namespace FxcmCli
 {
     public class ProfileConfig
     {
-        public int profileId { get; set; }
-        public string profileName { get; set; }
-        public string accNum { get; set; }
-        public string encPassword { get; set; }
-        public string accountType { get; set; }
-        public string platform { get; set; }
-        public string connectionUrl { get; set; }
-        public List<string> watchList { get; set; } = new();
+        [JsonPropertyName("profileId")]
+        public int ProfileId { get; set; }
+        [JsonPropertyName("profileName")]
+        public string ProfileName { get; set; } = "";
+        [JsonPropertyName("accNum")]
+        public string AccNum { get; set; } = "";
+        [JsonPropertyName("encPassword")]
+        public string EncPassword { get; set; } = "";
+        [JsonPropertyName("accountType")]
+        public string AccountType { get; set; } = "Demo";
+        [JsonPropertyName("platform")]
+        public string Platform { get; set; } = "TS2";
+        [JsonPropertyName("connectionUrl")]
+        public string ConnectionUrl { get; set; } = "http://www.fxcorporate.com/Hosts.jsp";
+        [JsonPropertyName("watchList")]
+        public List<string> WatchList { get; set; } = new();
     }
 
     public class AppSettings
@@ -53,7 +62,44 @@ namespace FxcmCli
         public static void SaveSettings(AppSettings settings)
         {
             var options = new JsonSerializerOptions { WriteIndented = true };
-            var json = JsonSerializer.Serialize(settings, options);
+
+            string json;
+            if (File.Exists(SettingsPath))
+            {
+                try
+                {
+                    var existingJson = File.ReadAllText(SettingsPath);
+                    using var doc = JsonDocument.Parse(existingJson);
+                    var root = doc.RootElement;
+
+                    var dict = new Dictionary<string, object?>();
+                    foreach (var prop in root.EnumerateObject())
+                    {
+                        if (prop.NameEquals("profiles"))
+                        {
+                            dict["profiles"] = settings.Profiles;
+                        }
+                        else
+                        {
+                            dict[prop.Name] = JsonSerializer.Deserialize<object?>(prop.Value.GetRawText());
+                        }
+                    }
+                    if (!dict.ContainsKey("profiles"))
+                    {
+                        dict["profiles"] = settings.Profiles;
+                    }
+                    json = JsonSerializer.Serialize(dict, options);
+                }
+                catch
+                {
+                    json = JsonSerializer.Serialize(settings, options);
+                }
+            }
+            else
+            {
+                json = JsonSerializer.Serialize(settings, options);
+            }
+
             File.WriteAllText(SettingsPath, json);
         }
 
@@ -64,7 +110,7 @@ namespace FxcmCli
             return Convert.ToBase64String(encrypted);
         }
 
-        public static string DecryptPassword(string encPassword)
+        public static string? DecryptPassword(string encPassword)
         {
             try
             {
@@ -74,42 +120,37 @@ namespace FxcmCli
             }
             catch
             {
-                return encPassword;
+                return null;
             }
         }
 
         public static int NextProfileId(AppSettings settings)
         {
-            var used = new HashSet<int>();
-            foreach (var p in settings.Profiles) used.Add(p.profileId);
-            for (int i = 0; i <= 10; i++)
+            if (settings.Profiles.Count == 0) return 0;
+            var maxId = -1;
+            foreach (var p in settings.Profiles)
             {
-                if (!used.Contains(i)) return i;
+                if (p.ProfileId > maxId) maxId = p.ProfileId;
             }
-            return -1;
+            return maxId + 1;
         }
 
-        public static ProfileConfig FindProfile(AppSettings settings, int profileId)
+        public static ProfileConfig? FindProfile(AppSettings settings, int profileId)
         {
-            return settings.Profiles.Find(p => p.profileId == profileId);
+            return settings.Profiles.Find(p => p.ProfileId == profileId);
         }
 
         public static void AddProfile(string profileName)
         {
             var settings = LoadSettings();
 
-            if (settings.Profiles.Exists(p => p.profileName == profileName))
+            if (settings.Profiles.Exists(p => p.ProfileName == profileName))
             {
                 Console.WriteLine($"Error: Profile '{profileName}' already exists.");
                 return;
             }
 
             var id = NextProfileId(settings);
-            if (id < 0)
-            {
-                Console.WriteLine("Error: No available profileId (0-10 all used).");
-                return;
-            }
 
             Console.Write("Account Number: ");
             var accNum = Console.ReadLine()?.Trim() ?? "";
@@ -140,16 +181,28 @@ namespace FxcmCli
             var platform = Console.ReadLine()?.Trim() ?? "";
             if (string.IsNullOrEmpty(platform)) platform = "TS2";
 
+            Console.Write("WatchList (comma-separated, e.g. EUR/USD,GBP/USD) [default]: ");
+            var watchListInput = Console.ReadLine()?.Trim() ?? "";
+            List<string> watchList;
+            if (!string.IsNullOrEmpty(watchListInput))
+            {
+                watchList = new List<string>(watchListInput.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries));
+            }
+            else
+            {
+                watchList = new List<string> { "USD/JPY", "USD/CHF", "EUR/USD", "GBP/USD" };
+            }
+
             var profile = new ProfileConfig
             {
-                profileId = id,
-                profileName = profileName,
-                accNum = accNum,
-                encPassword = EncryptPassword(password),
-                accountType = accountType,
-                platform = platform,
-                connectionUrl = "http://www.fxcorporate.com/Hosts.jsp",
-                watchList = new List<string> { "USD/JPY", "USD/CHF", "EUR/USD", "GBP/USD" }
+                ProfileId = id,
+                ProfileName = profileName,
+                AccNum = accNum,
+                EncPassword = EncryptPassword(password),
+                AccountType = accountType,
+                Platform = platform,
+                ConnectionUrl = "http://www.fxcorporate.com/Hosts.jsp",
+                WatchList = watchList
             };
 
             settings.Profiles.Add(profile);
@@ -170,7 +223,7 @@ namespace FxcmCli
             Console.WriteLine(new string('-', 48));
             foreach (var p in settings.Profiles)
             {
-                Console.WriteLine($"{p.profileId,-4} {p.profileName,-16} {p.accNum,-14} {p.accountType,-6} {p.platform,-8}");
+                Console.WriteLine($"{p.ProfileId,-4} {p.ProfileName,-16} {p.AccNum,-14} {p.AccountType,-6} {p.Platform,-8}");
             }
         }
 
@@ -199,7 +252,7 @@ namespace FxcmCli
                 return;
             }
 
-            Console.Write($"Remove profile '{profile.profileName}' (id={id})? [y/N]: ");
+            Console.Write($"Remove profile '{profile.ProfileName}' (id={id})? [y/N]: ");
             var confirm = Console.ReadLine()?.Trim().ToLower() ?? "";
             if (confirm != "y" && confirm != "yes")
             {
@@ -209,10 +262,10 @@ namespace FxcmCli
 
             settings.Profiles.Remove(profile);
             SaveSettings(settings);
-            Console.WriteLine($"Profile '{profile.profileName}' removed.");
+            Console.WriteLine($"Profile '{profile.ProfileName}' removed.");
         }
 
-        public static FxcmConfig LoginByProfile(int profileId)
+        public static FxcmConfig? LoginByProfile(int profileId)
         {
             var settings = LoadSettings();
             var profile = FindProfile(settings, profileId);
@@ -222,15 +275,20 @@ namespace FxcmCli
                 return null;
             }
 
-            var password = DecryptPassword(profile.encPassword);
+            var password = DecryptPassword(profile.EncPassword);
+            if (password == null)
+            {
+                Console.WriteLine($"Error: Failed to decrypt password for profile '{profile.ProfileName}'. The profile may have been created on a different user account or machine.");
+                return null;
+            }
             return new FxcmConfig
             {
-                Login = profile.accNum,
+                Login = profile.AccNum,
                 Password = password,
-                ConnectionUrl = profile.connectionUrl,
-                ConnectionType = profile.accountType,
-                ProfileName = profile.profileName,
-                WatchList = profile.watchList
+                ConnectionUrl = profile.ConnectionUrl,
+                ConnectionType = profile.AccountType,
+                ProfileName = profile.ProfileName,
+                WatchList = profile.WatchList
             };
         }
 
