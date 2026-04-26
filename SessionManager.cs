@@ -89,7 +89,7 @@ namespace FxcmCli
         public bool Login(FxcmConfig config)
         {
             var displayName = !string.IsNullOrEmpty(config.ProfileName) ? config.ProfileName : config.ConnectionType;
-            Console.WriteLine($"Connecting to {displayName}...");
+            Console.WriteLine($"connecting to {displayName}...");
             ConnectionUrl = config.ConnectionUrl;
             ConnectionType = config.ConnectionType;
             _responseHandler.SuppressCommandResponse = true;
@@ -100,7 +100,7 @@ namespace FxcmCli
 
             if (!_loggedIn)
             {
-                Console.WriteLine("Login failed.");
+                Console.WriteLine("login failed.");
                 _responseHandler.SuppressCommandResponse = false;
                 _responseHandler.SuppressTableOutput = false;
                 return false;
@@ -136,10 +136,10 @@ namespace FxcmCli
         {
             if (!_loggedIn) return;
 
-            Console.WriteLine("Logging out...");
+            Console.WriteLine("logging out...");
             _session.logout();
             _syncEvent.WaitOne(5000);
-            Console.WriteLine("Logged out.");
+            Console.WriteLine("logged out.");
         }
 
         public void Dispose()
@@ -158,7 +158,7 @@ namespace FxcmCli
             var factory = _session.getRequestFactory();
             if (factory == null)
             {
-                Console.WriteLine("Error: Failed to get request factory.");
+                Console.WriteLine("error: failed to get request factory.");
                 return;
             }
 
@@ -167,7 +167,7 @@ namespace FxcmCli
 
             if (request == null)
             {
-                Console.WriteLine($"Error: Failed to create refresh request for {tableType}.");
+                Console.WriteLine($"error: failed to create refresh request for {tableType}.");
                 return;
             }
 
@@ -178,7 +178,7 @@ namespace FxcmCli
             _responseHandler.TradeInstrumentFilter = null;
             if (response == null)
             {
-                Console.WriteLine($"No response received for {tableType} refresh.");
+                Console.WriteLine($"no response received for {tableType} refresh.");
             }
         }
 
@@ -794,7 +794,7 @@ namespace FxcmCli
 
         public void onLoginFailed(string error)
         {
-            Console.WriteLine($"Login failed: {error}");
+            Console.WriteLine($"login failed: {error}");
             _loggedIn = false;
             _syncEvent.Set();
         }

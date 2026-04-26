@@ -45,7 +45,7 @@ namespace FxcmCli
             }
 
             var offersTable = (O2GOffersTable)table;
-            Console.WriteLine("\n=== Offers ===");
+            Console.WriteLine("\n=== offers ===");
             Console.WriteLine($"{"Instrument",-12} {"Bid",10} {"Ask",10} {"Spread",8} {"MinAmt",8} {"MinMargin",10}");
             Console.WriteLine(new string('-', 58));
 

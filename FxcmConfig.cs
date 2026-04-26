@@ -11,7 +11,7 @@ namespace FxcmCli
         public string Login { get; set; } = "";
         public string Password { get; set; } = "";
         public string ConnectionUrl { get; set; } = "http://www.fxcorporate.com/Hosts.jsp";
-        public string ConnectionType { get; set; } = "Demo";
+        public string ConnectionType { get; set; } = "demo";
         public string ProfileName { get; set; } = "";
         public List<string> WatchList { get; set; } = new();
 
@@ -34,7 +34,7 @@ namespace FxcmCli
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"Warning: Failed to read appsettings.json: {ex.Message}");
+                    Console.WriteLine($"warning: failed to read appsettings.json: {ex.Message}");
                 }
             }
 
@@ -90,15 +90,15 @@ namespace FxcmCli
         {
             if (string.IsNullOrEmpty(Login) || Login == "YOUR_ACCOUNT")
             {
-                throw new InvalidOperationException("Login not configured. Use --login or set Login in appsettings.json.");
+                throw new InvalidOperationException("login not configured. Use --login or set login in appsettings.json.");
             }
             if (string.IsNullOrEmpty(Password) || Password == "YOUR_PASSWORD")
             {
-                throw new InvalidOperationException("Password not configured. Use --password or set Password in appsettings.json.");
+                throw new InvalidOperationException("password not configured. Use --password or set Password in appsettings.json.");
             }
-            if (ConnectionType != "Demo" && ConnectionType != "Real")
+            if (ConnectionType != "demo" && ConnectionType != "real")
             {
-                throw new InvalidOperationException("ConnectionType must be 'Demo' or 'Real'.");
+                throw new InvalidOperationException("connectionType must be 'Demo' or 'real'.");
             }
         }
     }

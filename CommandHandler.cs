@@ -98,13 +98,13 @@ namespace FxcmCli
                         case "q":
                             return;
                         default:
-                            Console.WriteLine($"Unknown command: {command}. Type 'help' for available commands.");
+                            Console.WriteLine($"unknown command: {command}. type 'help' for available commands.");
                             break;
                     }
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"Error: {ex.Message}");
+                    Console.WriteLine($"error: {ex.Message}");
                 }
             }
         }
@@ -210,7 +210,7 @@ namespace FxcmCli
         {
             if (args.Length < 1)
             {
-                Console.WriteLine("Usage: getinfo <tradeId|orderId>");
+                Console.WriteLine("uage: getinfo <tradeId|orderId>");
                 return;
             }
 
@@ -244,7 +244,7 @@ namespace FxcmCli
                     return;
                 }
 
-                Console.WriteLine($"Error: ID '{id}' not found in trades or orders.");
+                Console.WriteLine($"error: ID '{id}' not found in trades or orders.");
             }
             else
             {
@@ -257,7 +257,7 @@ namespace FxcmCli
                     return;
                 }
 
-                Console.WriteLine($"Error: ID '{id}' not found. (TableManager not available, limited info in fallback mode)");
+                Console.WriteLine($"error: ID '{id}' not found. (TableManager not available, limited info in fallback mode)");
             }
         }
 
@@ -290,9 +290,9 @@ namespace FxcmCli
         {
             if (args.Length < 2)
             {
-                Console.WriteLine($"Usage: {buySell.ToLower()} [limit|stop] <instr> <amount> [rate] [stop] [limit]");
+                Console.WriteLine($"usage: {buySell.ToLower()} [limit|stop] <instr> <amount> [rate] [stop] [limit]");
                 Console.WriteLine();
-                Console.WriteLine("Examples:");
+                Console.WriteLine("examples:");
                 Console.WriteLine($"  {buySell.ToLower()} EUR/USD 1              Market order");
                 Console.WriteLine($"  {buySell.ToLower()} limit EUR/USD 1 1.1500  Limit entry at 1.15");
                 Console.WriteLine($"  {buySell.ToLower()} limit EUR/USD 1 1.1500 1.1400  Limit entry with stop");
@@ -319,7 +319,7 @@ namespace FxcmCli
 
             if (args.Length < 2 + argOffset)
             {
-                Console.WriteLine("Error: Missing instrument and amount.");
+                Console.WriteLine("error: missing instrument and amount.");
                 return;
             }
 
@@ -332,7 +332,7 @@ namespace FxcmCli
 
             if (!int.TryParse(amountArg, out int amount))
             {
-                Console.WriteLine("Error: Amount must be an integer.");
+                Console.WriteLine("error: Amount must be an integer.");
                 return;
             }
 
@@ -346,7 +346,7 @@ namespace FxcmCli
             var factory = _sessionManager.Session.getRequestFactory();
             if (factory == null)
             {
-                Console.WriteLine("Error: Failed to get request factory.");
+                Console.WriteLine("error: failed to get request factory.");
                 return;
             }
 
@@ -381,7 +381,7 @@ namespace FxcmCli
                 // Limit/Stop entry：rate 是必需的
                 if (args.Length <= rateIdx || !double.TryParse(args[rateIdx], out double rate))
                 {
-                    Console.WriteLine("Error: Rate is required for limit/stop orders.");
+                    Console.WriteLine("error: Rate is required for limit/stop orders.");
                     return;
                 }
                 valueMap.setDouble(O2GRequestParamsEnum.Rate, rate);
@@ -402,7 +402,7 @@ namespace FxcmCli
             var request = factory.createOrderRequest(valueMap);
             if (request == null)
             {
-                Console.WriteLine($"Error: Failed to create order. {factory.getLastError()}");
+                Console.WriteLine($"error: failed to create order. {factory.getLastError()}");
                 return;
             }
 
@@ -412,7 +412,7 @@ namespace FxcmCli
             var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
             if (response != null)
             {
-                Console.WriteLine("Order request completed.");
+                Console.WriteLine("order request completed.");
             }
         }
 
@@ -420,7 +420,7 @@ namespace FxcmCli
         {
             if (args.Length < 1)
             {
-                Console.WriteLine("Usage: close <tradeId|orderId> [amount]");
+                Console.WriteLine("usage: close <tradeId|orderId> [amount]");
                 Console.WriteLine("       close <instr>       close all trades and orders for instrument");
                 Console.WriteLine("       close all          close all trades and orders");
                 return;
@@ -446,7 +446,7 @@ namespace FxcmCli
             var amount = 0;
             if (args.Length >= 2 && !int.TryParse(args[1], out amount))
             {
-                Console.WriteLine("Error: Amount must be an integer.");
+                Console.WriteLine("error: Amount must be an integer.");
                 return;
             }
 
@@ -469,7 +469,7 @@ namespace FxcmCli
             var factory = _sessionManager.Session.getRequestFactory();
             if (factory == null)
             {
-                Console.WriteLine("Error: Failed to get request factory.");
+                Console.WriteLine("error: failed to get request factory.");
                 return;
             }
 
@@ -494,15 +494,15 @@ namespace FxcmCli
             var request = factory.createOrderRequest(valueMap);
             if (request == null)
             {
-                Console.WriteLine($"Error: Failed to create close order. {factory.getLastError()}");
+                Console.WriteLine($"error: failed to create close order. {factory.getLastError()}");
                 return;
             }
 
-            Console.WriteLine($"Closing trade {tradeId}...");
+            Console.WriteLine($"closing trade {tradeId}...");
             var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
             if (response != null)
             {
-                Console.WriteLine($"Closed trade {tradeId}");
+                Console.WriteLine($"closed trade {tradeId}");
             }
         }
 
@@ -511,7 +511,7 @@ namespace FxcmCli
             var factory = _sessionManager.Session.getRequestFactory();
             if (factory == null)
             {
-                Console.WriteLine("Error: Failed to get request factory.");
+                Console.WriteLine("error: failed to get request factory.");
                 return;
             }
 
@@ -525,15 +525,15 @@ namespace FxcmCli
             var request = factory.createOrderRequest(valueMap);
             if (request == null)
             {
-                Console.WriteLine($"Error: Failed to create delete request. {factory.getLastError()}");
+                Console.WriteLine($"error: failed to create delete request. {factory.getLastError()}");
                 return;
             }
 
-            Console.WriteLine($"Deleting order {orderId}...");
+            Console.WriteLine($"deleting order {orderId}...");
             var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
             if (response != null)
             {
-                Console.WriteLine($"Deleted order {orderId}");
+                Console.WriteLine($"deleted order {orderId}");
             }
         }
 
@@ -542,7 +542,7 @@ namespace FxcmCli
             var factory = _sessionManager.Session.getRequestFactory();
             if (factory == null)
             {
-                Console.WriteLine("Error: Failed to get request factory.");
+                Console.WriteLine("error: failed to get request factory.");
                 return;
             }
 
@@ -552,7 +552,7 @@ namespace FxcmCli
             var trades = _sessionManager.GetAllTrades(instrument);
             if (trades.Count > 0)
             {
-                Console.WriteLine($"Closing {trades.Count} trade(s)...");
+                Console.WriteLine($"closing {trades.Count} trade(s)...");
                 foreach (var trade in trades)
                 {
                     var valueMap = factory.createValueMap();
@@ -574,27 +574,27 @@ namespace FxcmCli
                     var request = factory.createOrderRequest(valueMap);
                     if (request == null)
                     {
-                        Console.WriteLine($"Error closing trade {trade.TradeId}: {factory.getLastError()}");
+                        Console.WriteLine($"error closing trade {trade.TradeId}: {factory.getLastError()}");
                         continue;
                     }
 
                     var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
                     if (response != null)
                     {
-                        Console.WriteLine($"Closed trade {trade.TradeId}");
+                        Console.WriteLine($"closed trade {trade.TradeId}");
                     }
                 }
             }
             else
             {
-                Console.WriteLine(instrument != null ? $"No open trades for {instrument}." : "No open trades.");
+                Console.WriteLine(instrument != null ? $"no open trades for {instrument}." : "no open trades.");
             }
 
             // 删除所有 pending orders
             var orderIds = _sessionManager.GetAllOrderIds(instrument);
             if (orderIds.Count > 0)
             {
-                Console.WriteLine($"Deleting {orderIds.Count} order(s)...");
+                Console.WriteLine($"deleting {orderIds.Count} order(s)...");
                 foreach (var orderId in orderIds)
                 {
                     var valueMap = factory.createValueMap();
@@ -605,20 +605,20 @@ namespace FxcmCli
                     var request = factory.createOrderRequest(valueMap);
                     if (request == null)
                     {
-                        Console.WriteLine($"Error deleting order {orderId}: {factory.getLastError()}");
+                        Console.WriteLine($"error deleting order {orderId}: {factory.getLastError()}");
                         continue;
                     }
 
                     var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
                     if (response != null)
                     {
-                        Console.WriteLine($"Deleted order {orderId}");
+                        Console.WriteLine($"deleted order {orderId}");
                     }
                 }
             }
             else
             {
-                Console.WriteLine(instrument != null ? $"No pending orders for {instrument}." : "No pending orders.");
+                Console.WriteLine(instrument != null ? $"no pending orders for {instrument}." : "no pending orders.");
             }
         }
 
@@ -626,7 +626,7 @@ namespace FxcmCli
         {
             if (args.Length < 1)
             {
-                Console.WriteLine("Usage: delete <orderId>");
+                Console.WriteLine("usage: delete <orderId>");
                 return;
             }
 
@@ -635,7 +635,7 @@ namespace FxcmCli
             var factory = _sessionManager.Session.getRequestFactory();
             if (factory == null)
             {
-                Console.WriteLine("Error: Failed to get request factory.");
+                Console.WriteLine("error: failed to get request factory.");
                 return;
             }
 
@@ -652,15 +652,15 @@ namespace FxcmCli
             var request = factory.createOrderRequest(valueMap);
             if (request == null)
             {
-                Console.WriteLine($"Error: Failed to create delete request. {factory.getLastError()}");
+                Console.WriteLine($"error: failed to create delete request. {factory.getLastError()}");
                 return;
             }
 
-            Console.WriteLine($"Deleting order: {orderId}...");
+            Console.WriteLine($"deleting order: {orderId}...");
             var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
             if (response != null)
             {
-                Console.WriteLine("Delete order request completed.");
+                Console.WriteLine("delete order request completed.");
             }
         }
 
@@ -668,7 +668,7 @@ namespace FxcmCli
         {
             if (args.Length < 1)
             {
-                Console.WriteLine("Usage: edit <orderId> [rate=<value>] [stop=<value>] [limit=<value>] [amount=<value>]");
+                Console.WriteLine("usage: edit <orderId> [rate=<value>] [stop=<value>] [limit=<value>] [amount=<value>]");
                 return;
             }
 
@@ -677,7 +677,7 @@ namespace FxcmCli
             var factory = _sessionManager.Session.getRequestFactory();
             if (factory == null)
             {
-                Console.WriteLine("Error: Failed to get request factory.");
+                Console.WriteLine("error: failed to get request factory.");
                 return;
             }
 
@@ -715,15 +715,15 @@ namespace FxcmCli
             var request = factory.createOrderRequest(valueMap);
             if (request == null)
             {
-                Console.WriteLine($"Error: Failed to create edit request. {factory.getLastError()}");
+                Console.WriteLine($"error: failed to create edit request. {factory.getLastError()}");
                 return;
             }
 
-            Console.WriteLine($"Editing order: {orderId}...");
+            Console.WriteLine($"editing order: {orderId}...");
             var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
             if (response != null)
             {
-                Console.WriteLine("Edit order request completed.");
+                Console.WriteLine("edit order request completed.");
             }
         }
 
@@ -762,11 +762,11 @@ namespace FxcmCli
         {
             if (args.Length < 2)
             {
-                Console.WriteLine("Usage: modify <tradeId> stop=<price> [limit=<price>]");
+                Console.WriteLine("usage: modify <tradeId> stop=<price> [limit=<price>]");
                 Console.WriteLine("       modify <tradeId> limit=<price> [stop=<price>]");
                 Console.WriteLine("  Sets stoploss and/or takeprofit for an open trade");
                 Console.WriteLine();
-                Console.WriteLine("Examples:");
+                Console.WriteLine("examples:");
                 Console.WriteLine("  modify 224364767 stop=1.1750           Set stoploss at 1.1750");
                 Console.WriteLine("  modify 224364767 stop=1.1750 limit=1.1650  Set both stop and limit");
                 return;
@@ -798,7 +798,7 @@ namespace FxcmCli
 
             if (stopPrice == null && limitPrice == null)
             {
-                Console.WriteLine("Error: Must specify at least stop=<price> or limit=<price>.");
+                Console.WriteLine("error: must specify at least stop=<price> or limit=<price>.");
                 return;
             }
 
@@ -806,12 +806,12 @@ namespace FxcmCli
             var tradeInfo = _sessionManager.FindTradeInfo(tradeId);
             if (tradeInfo == null)
             {
-                Console.WriteLine($"Error: Trade '{tradeId}' not found.");
+                Console.WriteLine($"error: trade '{tradeId}' not found.");
                 return;
             }
 
             var factory = _sessionManager.Session.getRequestFactory();
-            if (factory == null) { Console.WriteLine("Error: Failed to get request factory."); return; }
+            if (factory == null) { Console.WriteLine("error: failed to get request factory."); return; }
 
             var accountId = GetFirstAccountId();
 
@@ -822,7 +822,7 @@ namespace FxcmCli
                 if ((stopPrice != null && (ord.Type == "S" || ord.Type == "SE")) ||
                     (limitPrice != null && (ord.Type == "L" || ord.Type == "LE")))
                 {
-                    Console.WriteLine($"Deleting existing order {ord.OrderId}...");
+                    Console.WriteLine($"deleting existing order {ord.OrderId}...");
                     var delValueMap = factory.createValueMap();
                     delValueMap.setString(O2GRequestParamsEnum.Command, Constants.Commands.DeleteOrder);
                     delValueMap.setString(O2GRequestParamsEnum.OrderID, ord.OrderId);
@@ -851,11 +851,11 @@ namespace FxcmCli
                 if (accountId != null) valueMap.setString(O2GRequestParamsEnum.AccountID, accountId);
 
                 var request = factory.createOrderRequest(valueMap);
-                if (request == null) { Console.WriteLine($"Error creating stop order: {factory.getLastError()}"); return; }
+                if (request == null) { Console.WriteLine($"error creating stop order: {factory.getLastError()}"); return; }
 
-                Console.WriteLine($"Setting stoploss for trade {tradeId}: stop={stopPrice.Value}...");
+                Console.WriteLine($"setting stoploss for trade {tradeId}: stop={stopPrice.Value}...");
                 var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
-                if (response != null) Console.WriteLine("Stoploss set.");
+                if (response != null) Console.WriteLine("stoploss set.");
             }
 
             // 设置止盈：创建 Limit 订单关联到 trade
@@ -872,11 +872,11 @@ namespace FxcmCli
                 if (accountId != null) valueMap.setString(O2GRequestParamsEnum.AccountID, accountId);
 
                 var request = factory.createOrderRequest(valueMap);
-                if (request == null) { Console.WriteLine($"Error creating limit order: {factory.getLastError()}"); return; }
+                if (request == null) { Console.WriteLine($"error creating limit order: {factory.getLastError()}"); return; }
 
-                Console.WriteLine($"Setting takeprofit for trade {tradeId}: limit={limitPrice.Value}...");
+                Console.WriteLine($"setting takeprofit for trade {tradeId}: limit={limitPrice.Value}...");
                 var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
-                if (response != null) Console.WriteLine("Takeprofit set.");
+                if (response != null) Console.WriteLine("takeprofit set.");
             }
         }
 
@@ -884,7 +884,7 @@ namespace FxcmCli
         {
             if (args.Length < 2)
             {
-                Console.WriteLine("Usage: trail <orderId> <trailStep>");
+                Console.WriteLine("usage: trail <orderId> <trailStep>");
                 Console.WriteLine("  trailStep : number of pips for trailing distance (0 to disable)");
                 return;
             }
@@ -892,12 +892,12 @@ namespace FxcmCli
             var orderId = args[0];
             if (!int.TryParse(args[1], out int trailStep))
             {
-                Console.WriteLine("Error: TrailStep must be an integer.");
+                Console.WriteLine("error: trailStep must be an integer.");
                 return;
             }
 
             var factory = _sessionManager.Session.getRequestFactory();
-            if (factory == null) { Console.WriteLine("Error: Failed to get request factory."); return; }
+            if (factory == null) { Console.WriteLine("error: failed to get request factory."); return; }
 
             var valueMap = factory.createValueMap();
             valueMap.setString(O2GRequestParamsEnum.Command, Constants.Commands.EditOrder);
@@ -905,11 +905,11 @@ namespace FxcmCli
             valueMap.setInt(O2GRequestParamsEnum.TrailStep, trailStep);
 
             var request = factory.createOrderRequest(valueMap);
-            if (request == null) { Console.WriteLine($"Error: {factory.getLastError()}"); return; }
+            if (request == null) { Console.WriteLine($"error: {factory.getLastError()}"); return; }
 
-            Console.WriteLine($"Setting trailing stop: OrderID={orderId}, TrailStep={trailStep}...");
+            Console.WriteLine($"setting trailing stop: OrderID={orderId}, TrailStep={trailStep}...");
             var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
-            if (response != null) Console.WriteLine("Trailing stop request completed.");
+            if (response != null) Console.WriteLine("trailing stop request completed.");
         }
 
         // --- 历史数据命令 ---
@@ -939,7 +939,7 @@ namespace FxcmCli
             var instruments = _sessionManager.ListInstruments();
             if (instruments.Count > 0)
             {
-                Console.WriteLine($"Error: Instrument '{input}' not found. Available instruments:");
+                Console.WriteLine($"error: Instrument '{input}' not found. Available instruments:");
                 foreach (var instr in instruments)
                 {
                     Console.WriteLine($"  {instr}");
@@ -947,7 +947,7 @@ namespace FxcmCli
             }
             else
             {
-                Console.WriteLine($"Error: Instrument '{input}' not found. Use 'offers' to list available instruments.");
+                Console.WriteLine($"error: Instrument '{input}' not found. Use 'offers' to list available instruments.");
             }
             return null;
         }

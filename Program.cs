@@ -4,7 +4,7 @@ using FxcmCli;
 Console.CancelKeyPress += (sender, e) =>
 {
     e.Cancel = true;
-    Console.WriteLine("\nUse 'exit' or 'quit' to close the session gracefully.");
+    Console.WriteLine("\nuse 'exit' or 'quit' to close the session gracefully.");
 };
 
 if (args.Length == 0)
@@ -24,7 +24,7 @@ switch (command)
         }
         else
         {
-            Console.WriteLine("Usage: fxcmcli add profile <profilename>");
+            Console.WriteLine("usage: fxcmcli add profile <profilename>");
         }
         break;
 
@@ -39,7 +39,7 @@ switch (command)
         }
         else
         {
-            Console.WriteLine("Usage: fxcmcli remove profile");
+            Console.WriteLine("usage: fxcmcli remove profile");
         }
         break;
 
@@ -54,7 +54,7 @@ switch (command)
         }
         else
         {
-            Console.WriteLine("Usage: fxcmcli login <profileId>");
+            Console.WriteLine("usage: fxcmcli login <profileId>");
         }
         break;
 
@@ -68,8 +68,8 @@ switch (command)
         break;
 
     default:
-        Console.WriteLine($"Unknown command: {command}");
-        Console.WriteLine("Type 'fxcmcli help' for available commands.");
+        Console.WriteLine($"unknown command: {command}");
+        Console.WriteLine("type 'fxcmcli help' for available commands.");
         break;
 }
 
@@ -81,11 +81,11 @@ void RunSession(FxcmConfig config)
     }
     catch (InvalidOperationException ex)
     {
-        Console.WriteLine($"Error: {ex.Message}");
+        Console.WriteLine($"error: {ex.Message}");
         return;
     }
 
-    Console.WriteLine("FXCM ForexConnect API CLI (C#)");
+    Console.WriteLine("FXCM ForexConnect API CLI (C# v 1.0.0)");
 
     using var sessionManager = new SessionManager();
 
@@ -102,7 +102,7 @@ void RunSession(FxcmConfig config)
 
 void PrintHelp()
 {
-    Console.WriteLine("FXCM ForexConnect API CLI");
+    Console.WriteLine("FXCM ForexConnect API CLI  v 1.0.0");
     Console.WriteLine();
     Console.WriteLine("Usage:");
     Console.WriteLine("  fxcmcli add profile <profilename>    -create a new account profile");

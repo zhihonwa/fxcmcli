@@ -215,7 +215,7 @@ namespace FxcmCli
             var settings = LoadSettings();
             if (settings.Profiles.Count == 0)
             {
-                Console.WriteLine("No profiles configured.");
+                Console.WriteLine("no profiles configured.");
                 return;
             }
 
@@ -232,37 +232,37 @@ namespace FxcmCli
             var settings = LoadSettings();
             if (settings.Profiles.Count == 0)
             {
-                Console.WriteLine("No profiles to remove.");
+                Console.WriteLine("no profiles to remove.");
                 return;
             }
 
             ListProfiles();
-            Console.Write("\nEnter profileId to remove: ");
+            Console.Write("\nenter profileId to remove: ");
             var input = Console.ReadLine()?.Trim() ?? "";
             if (!int.TryParse(input, out int id))
             {
-                Console.WriteLine("Error: Invalid profileId.");
+                Console.WriteLine("error: Invalid profileId.");
                 return;
             }
 
             var profile = FindProfile(settings, id);
             if (profile == null)
             {
-                Console.WriteLine($"Error: Profile with id={id} not found.");
+                Console.WriteLine($"error: Profile with id={id} not found.");
                 return;
             }
 
-            Console.Write($"Remove profile '{profile.ProfileName}' (id={id})? [y/N]: ");
+            Console.Write($"remove profile '{profile.ProfileName}' (id={id})? [y/N]: ");
             var confirm = Console.ReadLine()?.Trim().ToLower() ?? "";
             if (confirm != "y" && confirm != "yes")
             {
-                Console.WriteLine("Cancelled.");
+                Console.WriteLine("cancelled.");
                 return;
             }
 
             settings.Profiles.Remove(profile);
             SaveSettings(settings);
-            Console.WriteLine($"Profile '{profile.ProfileName}' removed.");
+            Console.WriteLine($"profile '{profile.ProfileName}' removed.");
         }
 
         public static FxcmConfig? LoginByProfile(int profileId)
@@ -271,14 +271,14 @@ namespace FxcmCli
             var profile = FindProfile(settings, profileId);
             if (profile == null)
             {
-                Console.WriteLine($"Error: Profile with id={profileId} not found.");
+                Console.WriteLine($"error: Profile with id={profileId} not found.");
                 return null;
             }
 
             var password = DecryptPassword(profile.EncPassword);
             if (password == null)
             {
-                Console.WriteLine($"Error: Failed to decrypt password for profile '{profile.ProfileName}'. The profile may have been created on a different user account or machine.");
+                Console.WriteLine($"Error: failed to decrypt password for profile '{profile.ProfileName}'. the profile may have been created on a different user account or machine.");
                 return null;
             }
             return new FxcmConfig
