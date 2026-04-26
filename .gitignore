@@ -1,0 +1,28 @@
+## Build output
+bin/
+obj/
+
+## IDE
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+## CodeArts
+.codeartsdoer/
+
+## Temp/dump files
+Dump*
+dump_*
+
+## OS
+Thumbs.db
+.DS_Store
+
+## NuGet
+*.nupkg
+
+## App config (contains credentials - use appsettings.json as template)
+# Uncomment if you don't want to track credentials:
+# appsettings.json

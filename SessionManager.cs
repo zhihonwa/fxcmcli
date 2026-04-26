@@ -1,0 +1,767 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using fxcore2;
+
+namespace FxcmCli
+{
+    public class TradeInfo
+    {
+        public string TradeId { get; set; }
+        public string OfferId { get; set; }
+        public string BuySell { get; set; }
+        public string OpenOrderID { get; set; }
+        public int Amount { get; set; }
+        public double OpenRate { get; set; }
+        public DateTime OpenTime { get; set; }
+        public double GrossPL { get; set; }
+        public double Stop { get; set; }
+        public double Limit { get; set; }
+    }
+
+    public class LinkedOrderInfo
+    {
+        public string OrderId { get; set; }
+        public string Type { get; set; }
+        public double Rate { get; set; }
+    }
+
+    public class SessionManager : IO2GSessionStatus, IDisposable
+    {
+        private readonly O2GSession _session;
+        private readonly EventWaitHandle _syncEvent = new(false, EventResetMode.AutoReset);
+        private readonly ResponseHandler _responseHandler;
+        private bool _loggedIn;
+
+        // 品种名→OfferID 映射缓存（不依赖 TableManager）
+        private readonly Dictionary<string, string> _instrumentMap = new(StringComparer.OrdinalIgnoreCase);
+
+        // OfferID→(Bid,Ask) 报价缓存
+        private readonly Dictionary<string, (double Bid, double Ask)> _offerPriceCache = new();
+
+        // 缓存的 AccountID
+        private string _accountId;
+
+        public O2GSession Session => _session;
+        public ResponseHandler ResponseHandler => _responseHandler;
+        public TableManager TableManager { get; private set; }
+        public string AccountId => _accountId;
+        public bool IsLoggedIn => _loggedIn;
+        public string ConnectionUrl { get; private set; }
+        public string ConnectionType { get; private set; }
+
+        public SessionManager()
+        {
+            _session = O2GTransport.createSession();
+            _responseHandler = new ResponseHandler(_session);
+
+            _session.subscribeSessionStatus(this);
+            _session.subscribeResponse(_responseHandler);
+        }
+
+        public bool Login(FxcmConfig config)
+        {
+            var displayName = !string.IsNullOrEmpty(config.ProfileName) ? config.ProfileName : config.ConnectionType;
+            Console.WriteLine($"Connecting to {displayName}...");
+            ConnectionUrl = config.ConnectionUrl;
+            ConnectionType = config.ConnectionType;
+            _responseHandler.SuppressCommandResponse = true;
+            _responseHandler.SuppressTableOutput = true;
+            _session.login(config.Login, config.Password, config.ConnectionUrl, config.ConnectionType);
+
+            _syncEvent.WaitOne();
+
+            if (!_loggedIn)
+            {
+                Console.WriteLine("Login failed.");
+                _responseHandler.SuppressCommandResponse = false;
+                _responseHandler.SuppressTableOutput = false;
+                return false;
+            }
+
+            // 启用 TableManager
+            TableManager = new TableManager(_session);
+            _session.useTableManager(O2GTableManagerMode.Yes, TableManager);
+
+            if (!TableManager.WaitForLoad())
+            {
+                TableManager = null;
+            }
+
+            LoadInstrumentMap();
+
+            // 设置 ResponseHandler 的查找表（OfferID→Instrument 反向映射）
+            var offerIdToInstrument = new Dictionary<string, string>();
+            foreach (var kv in _instrumentMap)
+            {
+                offerIdToInstrument[kv.Value] = kv.Key;
+            }
+            _responseHandler.InstrumentLookup = offerIdToInstrument;
+            _responseHandler.OfferPriceLookup = GetOfferPrice;
+            _responseHandler.OfferPriceCache = _offerPriceCache;
+            _responseHandler.AccountBaseUnitSize = GetBaseUnitSize(null);
+
+            _responseHandler.SuppressCommandResponse = false;
+            _responseHandler.SuppressTableOutput = false;
+            return true;
+        }
+
+        public void Logout()
+        {
+            if (!_loggedIn) return;
+
+            Console.WriteLine("Logging out...");
+            _session.logout();
+            _syncEvent.WaitOne(5000);
+            Console.WriteLine("Logged out.");
+        }
+
+        public void Dispose()
+        {
+            _session.unsubscribeSessionStatus(this);
+            _session.unsubscribeResponse(_responseHandler);
+            TableManager?.Dispose();
+            _session.Dispose();
+        }
+
+        /// <summary>
+        /// 刷新指定表格数据（仅在无 TableManager 时使用）
+        /// </summary>
+        public void RefreshTable(O2GTableType tableType, List<string> watchList = null, string tradeInstrument = null)
+        {
+            var factory = _session.getRequestFactory();
+            if (factory == null)
+            {
+                Console.WriteLine("Error: Failed to get request factory.");
+                return;
+            }
+
+            // 某些表类型需要 AccountID 才能刷新
+            var request = CreateRefreshRequest(factory, tableType);
+
+            if (request == null)
+            {
+                Console.WriteLine($"Error: Failed to create refresh request for {tableType}.");
+                return;
+            }
+
+            _responseHandler.OfferFilter = watchList;
+            _responseHandler.TradeInstrumentFilter = tradeInstrument;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.OfferFilter = null;
+            _responseHandler.TradeInstrumentFilter = null;
+            if (response == null)
+            {
+                Console.WriteLine($"No response received for {tableType} refresh.");
+            }
+        }
+
+        /// <summary>
+        /// 从 Offers 响应中加载品种名→OfferID 映射
+        /// </summary>
+        private void LoadInstrumentMap()
+        {
+            // 优先从 TableManager 获取
+            if (TableManager != null)
+            {
+                // 从 TableManager 获取 AccountID
+                var table = TableManager.GetTable(O2GTableType.Accounts);
+                if (table != null)
+                {
+                    var accountsTable = (O2GAccountsTable)table;
+                    var iterator = new O2GTableIterator();
+                    O2GAccountTableRow row;
+                    if (accountsTable.getNextRow(iterator, out row))
+                    {
+                        _accountId = row.AccountID;
+                    }
+                }
+                return;
+            }
+
+            // Fallback：通过请求获取 Offers 表和 Accounts 表
+            var factory = _session.getRequestFactory();
+            if (factory == null) return;
+
+            // 获取 Offers
+            var offerRequest = factory.createRefreshTableRequest(O2GTableType.Offers);
+            if (offerRequest != null)
+            {
+                var offerResponse = _responseHandler.SendRequestAndWait(offerRequest);
+                if (offerResponse != null)
+                {
+                    var readerFactory = _session.getResponseReaderFactory();
+                    if (readerFactory != null)
+                    {
+                        var reader = readerFactory.createOffersTableReader(offerResponse);
+                        for (int i = 0; i < reader.Count; i++)
+                        {
+                            var row = reader.getRow(i);
+                            _instrumentMap[row.Instrument] = row.OfferID;
+                            _offerPriceCache[row.OfferID] = (row.Bid, row.Ask);
+                        }
+                    }
+                }
+            }
+
+            // 获取 Accounts
+            var acctRequest = factory.createRefreshTableRequest(O2GTableType.Accounts);
+            if (acctRequest != null)
+            {
+                var acctResponse = _responseHandler.SendRequestAndWait(acctRequest);
+                if (acctResponse != null)
+                {
+                    var readerFactory = _session.getResponseReaderFactory();
+                    if (readerFactory != null)
+                    {
+                        var reader = readerFactory.createAccountsTableReader(acctResponse);
+                        if (reader.Count > 0)
+                        {
+                            _accountId = reader.getRow(0).AccountID;
+                        }
+                    }
+                }
+            }
+        }
+
+        /// <summary>
+        /// 查找品种的 OfferID（支持 EUR/USD、EURUSD 格式）
+        /// </summary>
+        public string FindOfferId(string instrument)
+        {
+            // 1. 直接匹配
+            if (_instrumentMap.TryGetValue(instrument, out var offerId))
+            {
+                return offerId;
+            }
+
+            // 2. 从 TableManager 查找
+            if (TableManager != null)
+            {
+                var id = TableManager.FindOfferId(instrument);
+                if (id != null) return id;
+            }
+
+            // 3. 无斜杠时尝试插入 '/'（EURUSD -> EUR/USD）
+            if (!instrument.Contains('/'))
+            {
+                for (int i = 3; i <= 4 && i < instrument.Length; i++)
+                {
+                    var candidate = instrument.Substring(0, i) + "/" + instrument.Substring(i);
+                    if (_instrumentMap.TryGetValue(candidate, out offerId))
+                    {
+                        return offerId;
+                    }
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 列出所有可用品种名
+        /// </summary>
+        public List<string> ListInstruments()
+        {
+            var result = new List<string>(_instrumentMap.Keys);
+            if (result.Count == 0 && TableManager != null)
+            {
+                result = TableManager.ListInstruments();
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 通过 OfferID 反向查找品种名
+        /// </summary>
+        public string FindInstrumentByOfferId(string offerId)
+        {
+            foreach (var kv in _instrumentMap)
+            {
+                if (kv.Value == offerId) return kv.Key;
+            }
+            if (TableManager != null)
+            {
+                return TableManager.FindInstrument(offerId);
+            }
+            return null;
+        }
+
+        /// <summary>
+        /// 获取指定品种的当前 Bid/Ask 价格
+        /// </summary>
+        public (double Bid, double Ask) GetOfferPrice(string offerId)
+        {
+            // 优先使用缓存
+            if (_offerPriceCache.TryGetValue(offerId, out var cached))
+            {
+                return cached;
+            }
+
+            // 从 TableManager 获取
+            if (TableManager != null)
+            {
+                var table = TableManager.GetTable(O2GTableType.Offers);
+                if (table != null)
+                {
+                    var offersTable = (O2GOffersTable)table;
+                    O2GOfferTableRow row;
+                    if (offersTable.findRow(offerId, out row))
+                    {
+                        return (row.Bid, row.Ask);
+                    }
+                }
+            }
+
+            // Fallback：从缓存的品种映射中无价格信息，需要请求
+            return GetOfferPriceFromRequest(offerId);
+        }
+
+        /// <summary>
+        /// 实时获取最新报价（始终通过请求，不使用缓存）
+        /// </summary>
+        public (double Bid, double Ask) GetOfferPriceLive(string offerId)
+        {
+            // 优先从 TableManager 获取（实时数据）
+            if (TableManager != null)
+            {
+                var table = TableManager.GetTable(O2GTableType.Offers);
+                if (table != null)
+                {
+                    var offersTable = (O2GOffersTable)table;
+                    O2GOfferTableRow row;
+                    if (offersTable.findRow(offerId, out row))
+                    {
+                        return (row.Bid, row.Ask);
+                    }
+                }
+            }
+
+            // 通过请求获取最新报价
+            return GetOfferPriceFromRequest(offerId);
+        }
+
+        /// <summary>
+        /// 从实时报价缓存获取（由 onTablesUpdates 持续更新）
+        /// </summary>
+        public (double Bid, double Ask) GetOfferPriceFromCache(string offerId)
+        {
+            if (_offerPriceCache.TryGetValue(offerId, out var cached))
+            {
+                return cached;
+            }
+            return (0, 0);
+        }
+
+        private (double Bid, double Ask) GetOfferPriceFromRequest(string offerId)
+        {
+            var factory = _session.getRequestFactory();
+            if (factory == null) return (0, 0);
+
+            var request = factory.createRefreshTableRequest(O2GTableType.Offers);
+            if (request == null) return (0, 0);
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return (0, 0);
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return (0, 0);
+
+            var reader = readerFactory.createOffersTableReader(response);
+            for (int i = 0; i < reader.Count; i++)
+            {
+                var row = reader.getRow(i);
+                if (row.OfferID == offerId)
+                {
+                    return (row.Bid, row.Ask);
+                }
+            }
+
+            return (0, 0);
+        }
+
+        /// <summary>
+        /// 获取账户的 BaseUnitSize
+        /// </summary>
+        public int GetBaseUnitSize(string offerId)
+        {
+            // 从 TableManager 获取
+            if (TableManager != null)
+            {
+                var table = TableManager.GetTable(O2GTableType.Accounts);
+                if (table != null)
+                {
+                    var accountsTable = (O2GAccountsTable)table;
+                    var iterator = new O2GTableIterator();
+                    O2GAccountTableRow row;
+                    if (accountsTable.getNextRow(iterator, out row))
+                    {
+                        return row.BaseUnitSize;
+                    }
+                }
+            }
+
+            // Fallback：从缓存的 AccountID 对应的信息获取
+            // 通过请求获取
+            var factory = _session.getRequestFactory();
+            if (factory == null) return 0;
+
+            var request = factory.createRefreshTableRequest(O2GTableType.Accounts);
+            if (request == null) return 0;
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return 0;
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return 0;
+
+            var reader = readerFactory.createAccountsTableReader(response);
+            if (reader.Count > 0)
+            {
+                return reader.getRow(0).BaseUnitSize;
+            }
+
+            return 0;
+        }
+
+        /// <summary>
+        /// 查找指定 TradeID 的 OfferID 和 BuySell
+        /// </summary>
+        public TradeInfo FindTradeInfo(string tradeId)
+        {
+            // 从 TableManager 获取
+            if (TableManager != null)
+            {
+                var table = TableManager.GetTable(O2GTableType.Trades);
+                if (table != null)
+                {
+                    var tradesTable = (O2GTradesTable)table;
+                    var iterator = new O2GTableIterator();
+                    O2GTradeTableRow row;
+                    while (tradesTable.getNextRow(iterator, out row))
+                    {
+                        if (row.TradeID == tradeId)
+                        {
+                            return new TradeInfo { TradeId = tradeId, OfferId = row.OfferID, BuySell = row.BuySell, OpenOrderID = row.OpenOrderID, Amount = row.Amount, OpenRate = row.OpenRate, OpenTime = row.OpenTime, GrossPL = row.GrossPL, Stop = row.Stop, Limit = row.Limit };
+                        }
+                    }
+                }
+            }
+
+            // Fallback：通过请求获取
+            var factory = _session.getRequestFactory();
+            if (factory == null) return null;
+
+            var request = CreateRefreshRequest(factory, O2GTableType.Trades);
+            if (request == null) return null;
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return null;
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return null;
+
+            var reader = readerFactory.createTradesTableReader(response);
+            for (int i = 0; i < reader.Count; i++)
+            {
+                var row = reader.getRow(i);
+                if (row.TradeID == tradeId)
+                {
+                    return new TradeInfo { TradeId = tradeId, OfferId = row.OfferID, BuySell = row.BuySell, OpenOrderID = row.OpenOrderID, Amount = row.Amount, OpenRate = row.OpenRate, OpenTime = row.OpenTime };
+                }
+            }
+
+            return null;
+        }
+
+        public List<LinkedOrderInfo> FindLinkedOrders(string tradeId)
+        {
+            var result = new List<LinkedOrderInfo>();
+
+            if (TableManager != null)
+            {
+                var table = TableManager.GetTable(O2GTableType.Orders);
+                if (table != null)
+                {
+                    var ordersTable = (O2GOrdersTable)table;
+                    var iterator = new O2GTableIterator();
+                    O2GOrderTableRow row;
+                    while (ordersTable.getNextRow(iterator, out row))
+                    {
+                        if (row.TradeID == tradeId)
+                        {
+                            result.Add(new LinkedOrderInfo { OrderId = row.OrderID, Type = row.Type, Rate = row.Rate });
+                        }
+                    }
+                    return result;
+                }
+            }
+
+            var factory = _session.getRequestFactory();
+            if (factory == null) return result;
+
+            var request = CreateRefreshRequest(factory, O2GTableType.Orders);
+            if (request == null) return result;
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return result;
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return result;
+
+            var reader = readerFactory.createOrdersTableReader(response);
+            for (int i = 0; i < reader.Count; i++)
+            {
+                var row = reader.getRow(i);
+                if (row.TradeID == tradeId)
+                {
+                    result.Add(new LinkedOrderInfo { OrderId = row.OrderID, Type = row.Type, Rate = row.Rate });
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 获取所有 open trades（可选按 instrument 过滤），支持 TableManager 和 fallback 模式
+        /// </summary>
+        public List<TradeInfo> GetAllTrades(string instrument = null)
+        {
+            var result = new List<TradeInfo>();
+
+            // 从 TableManager 获取
+            if (TableManager != null)
+            {
+                var table = TableManager.GetTable(O2GTableType.Trades);
+                if (table != null)
+                {
+                    var tradesTable = (O2GTradesTable)table;
+                    var iterator = new O2GTableIterator();
+                    O2GTradeTableRow row;
+                    while (tradesTable.getNextRow(iterator, out row))
+                    {
+                        if (instrument != null && !string.Equals(row.Instrument, instrument, StringComparison.OrdinalIgnoreCase))
+                        {
+                            continue;
+                        }
+                        result.Add(new TradeInfo { TradeId = row.TradeID, OfferId = row.OfferID, BuySell = row.BuySell, OpenOrderID = row.OpenOrderID, Amount = row.Amount });
+                    }
+                    return result;
+                }
+            }
+
+            // Fallback：通过请求获取
+            var factory = _session.getRequestFactory();
+            if (factory == null) return result;
+
+            var request = CreateRefreshRequest(factory, O2GTableType.Trades);
+            if (request == null) return result;
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return result;
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return result;
+
+            var reader = readerFactory.createTradesTableReader(response);
+            for (int i = 0; i < reader.Count; i++)
+            {
+                var row = reader.getRow(i);
+                var instr = ResolveInstrumentName(row.OfferID);
+                if (instrument != null && !string.Equals(instr, instrument, StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+                result.Add(new TradeInfo { TradeId = row.TradeID, OfferId = row.OfferID, BuySell = row.BuySell, OpenOrderID = row.OpenOrderID, Amount = row.Amount });
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 获取所有 pending orders（可选按 instrument 过滤），支持 TableManager 和 fallback 模式
+        /// </summary>
+        public List<string> GetAllOrderIds(string instrument = null)
+        {
+            var result = new List<string>();
+
+            // 从 TableManager 获取
+            if (TableManager != null)
+            {
+                var table = TableManager.GetTable(O2GTableType.Orders);
+                if (table != null)
+                {
+                    var ordersTable = (O2GOrdersTable)table;
+                    var iterator = new O2GTableIterator();
+                    O2GOrderTableRow row;
+                    while (ordersTable.getNextRow(iterator, out row))
+                    {
+                        if (instrument != null)
+                        {
+                            var instr = TableManager.FindInstrument(row.OfferID) ?? row.OfferID;
+                            if (!string.Equals(instr, instrument, StringComparison.OrdinalIgnoreCase))
+                            {
+                                continue;
+                            }
+                        }
+                        result.Add(row.OrderID);
+                    }
+                    return result;
+                }
+            }
+
+            // Fallback：通过请求获取
+            var factory = _session.getRequestFactory();
+            if (factory == null) return result;
+
+            var request = CreateRefreshRequest(factory, O2GTableType.Orders);
+            if (request == null) return result;
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return result;
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return result;
+
+            var reader = readerFactory.createOrdersTableReader(response);
+            for (int i = 0; i < reader.Count; i++)
+            {
+                var row = reader.getRow(i);
+                if (instrument != null)
+                {
+                    var instr = ResolveInstrumentName(row.OfferID);
+                    if (!string.Equals(instr, instrument, StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+                }
+                result.Add(row.OrderID);
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 从 Trades 数据计算并打印 Summary（request/response 模式的 fallback）
+        /// </summary>
+        public void PrintSummaryFromTrades()
+        {
+            var factory = _session.getRequestFactory();
+            if (factory == null) return;
+
+            var request = CreateRefreshRequest(factory, O2GTableType.Trades);
+            if (request == null) return;
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return;
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return;
+
+            var reader = readerFactory.createTradesTableReader(response);
+
+            // 按 OfferID 汇总
+            var summary = new Dictionary<string, (string Instrument, double Amount, double BuyAmt, double SellAmt, double PL)>();
+
+            for (int i = 0; i < reader.Count; i++)
+            {
+                var row = reader.getRow(i);
+                var offerId = row.OfferID;
+                var instrument = ResolveInstrumentName(offerId);
+                var (bid, ask) = GetOfferPrice(offerId);
+
+                if (!summary.ContainsKey(offerId))
+                {
+                    summary[offerId] = (instrument, 0, 0, 0, 0);
+                }
+
+                var entry = summary[offerId];
+                var amount = row.Amount;
+                var buySell = row.BuySell;
+                var openRate = row.OpenRate;
+
+                if (buySell == "B")
+                {
+                    entry.BuyAmt += amount;
+                    entry.Amount += amount;
+                    if (bid > 0) entry.PL += (bid - openRate) * amount;
+                }
+                else
+                {
+                    entry.SellAmt += amount;
+                    entry.Amount -= amount;
+                    if (ask > 0) entry.PL += (openRate - ask) * amount;
+                }
+                summary[offerId] = entry;
+            }
+
+            Console.WriteLine("\n=== Summary ===");
+            Console.WriteLine($"{"Instrument",-12} {"Amount",10} {"BuyAmt",10} {"SellAmt",10} {"PL",10}");
+            Console.WriteLine(new string('-', 52));
+            foreach (var kv in summary)
+            {
+                var s = kv.Value;
+                Console.WriteLine($"{s.Instrument,-12} {s.Amount,10:F0} {s.BuyAmt,10:F0} {s.SellAmt,10:F0} {s.PL,10:F2}");
+            }
+        }
+
+        /// <summary>
+        /// 创建表格刷新请求（自动选择 ByAccount 或普通方式）
+        /// </summary>
+        private O2GRequest CreateRefreshRequest(O2GRequestFactory factory, O2GTableType tableType)
+        {
+            var needsAccount = tableType == O2GTableType.Orders ||
+                               tableType == O2GTableType.Trades ||
+                               tableType == O2GTableType.ClosedTrades ||
+                               tableType == O2GTableType.Messages;
+
+            if (needsAccount && !string.IsNullOrEmpty(_accountId))
+            {
+                return factory.createRefreshTableRequestByAccount(tableType, _accountId);
+            }
+            return factory.createRefreshTableRequest(tableType);
+        }
+
+        private string ResolveInstrumentName(string offerId)
+        {
+            foreach (var kv in _instrumentMap)
+            {
+                if (kv.Value == offerId) return kv.Key;
+            }
+            return offerId;
+        }
+
+        // --- IO2GSessionStatus ---
+        public void onSessionStatusChanged(O2GSessionStatusCode status)
+        {
+            if (status == O2GSessionStatusCode.Connected)
+            {
+                _loggedIn = true;
+                _syncEvent.Set();
+            }
+            else if (status == O2GSessionStatusCode.Disconnected)
+            {
+                _loggedIn = false;
+                _syncEvent.Set();
+            }
+        }
+
+        public void onLoginFailed(string error)
+        {
+            Console.WriteLine($"Login failed: {error}");
+            _loggedIn = false;
+            _syncEvent.Set();
+        }
+    }
+}

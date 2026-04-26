@@ -1,0 +1,33 @@
+﻿<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>disable</Nullable> <!-- 关闭 CS8618 警告 -->
+    <PlatformTarget>x64</PlatformTarget> <!-- 对齐 64 位 API -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 仅仅也只允许 reference 这一个托管 DLL！ -->
+    <Reference Include="fxcore2">
+      <HintPath>fxcore2.dll</HintPath>
+    </Reference>
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <!-- 将 libs/ 下的托管 shim DLL 复制到输出根目录 -->
+  <ItemGroup>
+    <Content Include="libs\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- 将 libs/native/ 下的原生 C++ DLL 复制到输出根目录（扁平化，确保同一目录可被发现） -->
+  <ItemGroup>
+    <Content Include="libs\native\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.7" />
+  </ItemGroup>
+</Project>
