@@ -1,0 +1,97 @@
+name: Build & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Restore dependencies
+        run: dotnet restore
+
+      - name: Build (Release)
+        run: dotnet build -c Release --no-restore
+
+      - name: Publish (win-x64, self-contained)
+        run: dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -o ./publish
+
+      - name: Create distribution package
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $pkgName = "fxcmcli-$tag-win-x64"
+          $staging = "staging/$pkgName"
+          New-Item -ItemType Directory -Force -Path $staging | Out-Null
+
+          # Copy published app
+          Copy-Item -Path ./publish/* -Destination $staging -Recurse
+
+          # Copy appsettings example
+          if (Test-Path "appsettings.example.json") {
+            Copy-Item -Path "appsettings.example.json" -Destination $staging
+          }
+
+          # Copy README & LICENSE
+          if (Test-Path "README.md")  { Copy-Item -Path "README.md"  -Destination $staging }
+          if (Test-Path "LICENSE")    { Copy-Item -Path "LICENSE"    -Destination $staging }
+
+          # Create zip
+          Compress-Archive -Path $staging -DestinationPath "$pkgName.zip"
+
+          Write-Host "Package: $pkgName.zip"
+          Write-Host "Contents:"
+          Get-ChildItem $staging | ForEach-Object { Write-Host "  $($_.Name)" }
+
+      - name: Generate release notes
+        id: release_notes
+        shell: pwsh
+        run: |
+          $tag = "${{ github.ref_name }}"
+          # Extract version from csproj
+          $version = (Select-String -Path fxcmcli.csproj -Pattern '<Version>(.+?)</Version>').Matches.Groups[1].Value
+
+          $notes = @"
+          ## fxcmcli $tag
+
+          Windows x64 self-contained build (.NET 8 runtime bundled).
+
+          ### Quick Start
+
+          1. Download and extract ``fxcmcli-$tag-win-x64.zip``
+          2. Run ``fxcmcli.exe help`` to see available commands
+          3. Register a demo account at https://www.fxcm.com/uk/free-demo-account/
+          4. ``fxcmcli.exe add profile mydemo`` → ``fxcmcli.exe ls`` → ``fxcmcli.exe login <id>``
+
+          ### Full Changelog
+
+          See commit history since last release.
+          "@
+
+          Set-Content -Path "release_notes.md" -Value $notes
+          Write-Host "Release notes generated for $tag (version: $version)"
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          body_path: release_notes.md
+          draft: false
+          prerelease: ${{ contains(github.ref_name, '-rc') || contains(github.ref_name, '-beta') || contains(github.ref_name, '-alpha') }}
+          files: |
+            fxcmcli-${{ github.ref_name }}-win-x64.zip
