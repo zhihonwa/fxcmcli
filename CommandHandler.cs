@@ -9,11 +9,13 @@ namespace FxcmCli
     {
         private readonly SessionManager _sessionManager;
         private readonly List<string> _watchList;
+        private readonly int _profileId;
 
-        public CommandHandler(SessionManager sessionManager, List<string> watchList)
+        public CommandHandler(SessionManager sessionManager, List<string> watchList, int profileId = -1)
         {
             _sessionManager = sessionManager;
             _watchList = watchList;
+            _profileId = profileId;
         }
 
         public void Run()
@@ -90,6 +92,12 @@ namespace FxcmCli
                         case "edit":
                             EditOrder(args);
                             break;
+                        case "sub":
+                            SubscribeOffer(args);
+                            break;
+                        case "unsub":
+                            UnsubscribeOffer(args);
+                            break;
                         case "status":
                             PrintStatus();
                             break;
@@ -125,6 +133,25 @@ namespace FxcmCli
 
         private void QueryOffers(string[] args)
         {
+            if (args.Length > 0 && !args[0].Equals("all", StringComparison.OrdinalIgnoreCase))
+            {
+                switch (args[0].ToLower())
+                {
+                    case "add":
+                        WatchListAdd(args);
+                        return;
+                    case "remove":
+                    case "rm":
+                        WatchListRemove(args);
+                        return;
+                    case "clean":
+                        WatchListClean();
+                        return;
+                    default:
+                        break;
+                }
+            }
+
             var showAll = args.Length > 0 && args[0].Equals("all", StringComparison.OrdinalIgnoreCase);
             var filter = showAll ? null : _watchList;
 
@@ -136,6 +163,90 @@ namespace FxcmCli
             {
                 _sessionManager.RefreshTable(O2GTableType.Offers, filter);
             }
+        }
+
+        private void WatchListAdd(string[] args)
+        {
+            if (args.Length < 2)
+            {
+                Console.WriteLine("Usage: of add <instrument> [instrument2 ...]");
+                return;
+            }
+
+            var changed = false;
+            for (int i = 1; i < args.Length; i++)
+            {
+                var instr = args[i];
+                if (_watchList.Exists(w => string.Equals(w, instr, StringComparison.OrdinalIgnoreCase)))
+                {
+                    Console.WriteLine($"  {instr} already in watchlist.");
+                    continue;
+                }
+                _watchList.Add(instr);
+                Console.WriteLine($"  + {instr}");
+                changed = true;
+            }
+
+            if (changed) SaveWatchList();
+        }
+
+        private void WatchListRemove(string[] args)
+        {
+            if (args.Length < 2)
+            {
+                Console.WriteLine("Usage: of remove <instrument> [instrument2 ...]");
+                return;
+            }
+
+            var changed = false;
+            for (int i = 1; i < args.Length; i++)
+            {
+                var instr = args[i];
+                var idx = _watchList.FindIndex(w => string.Equals(w, instr, StringComparison.OrdinalIgnoreCase));
+                if (idx < 0)
+                {
+                    Console.WriteLine($"  {instr} not in watchlist.");
+                    continue;
+                }
+                _watchList.RemoveAt(idx);
+                Console.WriteLine($"  - {instr}");
+                changed = true;
+            }
+
+            if (changed) SaveWatchList();
+        }
+
+        private void WatchListClean()
+        {
+            if (_watchList.Count == 0)
+            {
+                Console.WriteLine("  Watchlist is already empty.");
+                return;
+            }
+
+            Console.WriteLine($"  Removing {_watchList.Count} item(s) from watchlist.");
+            _watchList.Clear();
+            SaveWatchList();
+        }
+
+        private void SaveWatchList()
+        {
+            if (_profileId < 0)
+            {
+                Console.WriteLine("  (Watchlist change not persisted: no profileId available)");
+                return;
+            }
+
+            var settings = ProfileManager.LoadSettings();
+            var profile = ProfileManager.FindProfile(settings, _profileId);
+            if (profile == null)
+            {
+                Console.WriteLine("  (Watchlist change not persisted: profile not found)");
+                return;
+            }
+
+            profile.WatchList = new List<string>(_watchList);
+            ProfileManager.SaveSettings(settings);
         }
 
         private void QueryOrders(string[] args)
@@ -330,6 +441,8 @@ namespace FxcmCli
             // 支持通过品种名称查找 OfferID
             var offerId = ResolveOfferId(instrArg);
             if (offerId == null) return;
+
+            if (!IsOfferTradable(offerId, instrArg)) return;
 
             if (!int.TryParse(amountArg, out int amount))
             {
@@ -730,6 +843,61 @@ namespace FxcmCli
 
         // --- 订阅命令 ---
 
+        private void SubscribeOffer(string[] args)
+        {
+            if (args.Length < 1)
+            {
+                Console.WriteLine("Usage: sub <instrument|offerId>");
+                Console.WriteLine("  Subscribe an instrument for trading (change status from V/D to T)");
+                return;
+            }
+
+            var offerId = ResolveOfferId(args[0]);
+            if (offerId == null) return;
+
+            var factory = _sessionManager.Session.getRequestFactory();
+            if (factory == null) { Console.WriteLine("Error: Failed to get request factory."); return; }
+
+            var valueMap = factory.createValueMap();
+            valueMap.setString(O2GRequestParamsEnum.Command, Constants.Commands.SetSubscriptionStatus);
+            valueMap.setString(O2GRequestParamsEnum.OfferID, offerId);
+            valueMap.setString(O2GRequestParamsEnum.SubscriptionStatus, Constants.SubscriptionStatuses.Tradable);
+
+            var request = factory.createOrderRequest(valueMap);
+            if (request == null) { Console.WriteLine($"Error: Failed to create subscribe request. {factory.getLastError()}"); return; }
+
+            Console.WriteLine($"Subscribing {args[0]} (OfferID={offerId})...");
+            var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
+            if (response != null) Console.WriteLine($"Subscribed {args[0]} for trading.");
+        }
+
+        private void UnsubscribeOffer(string[] args)
+        {
+            if (args.Length < 1)
+            {
+                Console.WriteLine("Usage: unsub <instrument|offerId>");
+                Console.WriteLine("  Unsubscribe an instrument (change status from T to V)");
+                return;
+            }
+
+            var offerId = ResolveOfferId(args[0]);
+            if (offerId == null) return;
+
+            var factory = _sessionManager.Session.getRequestFactory();
+            if (factory == null) { Console.WriteLine("Error: Failed to get request factory."); return; }
+
+            var valueMap = factory.createValueMap();
+            valueMap.setString(O2GRequestParamsEnum.Command, Constants.Commands.SetSubscriptionStatus);
+            valueMap.setString(O2GRequestParamsEnum.OfferID, offerId);
+            valueMap.setString(O2GRequestParamsEnum.SubscriptionStatus, Constants.SubscriptionStatuses.ViewOnly);
+
+            var request = factory.createOrderRequest(valueMap);
+            if (request == null) { Console.WriteLine($"Error: Failed to create unsubscribe request. {factory.getLastError()}"); return; }
+
+            Console.WriteLine($"Unsubscribing {args[0]} (OfferID={offerId})...");
+            var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
+            if (response != null) Console.WriteLine($"Unsubscribed {args[0]}.");
+        }
 
         // --- 状态命令 ---
 
@@ -918,6 +1086,29 @@ namespace FxcmCli
 
         // --- 辅助方法 ---
 
+        private bool IsOfferTradable(string offerId, string instrArg)
+        {
+            if (_sessionManager.TableManager != null)
+            {
+                var table = _sessionManager.TableManager.GetTable(O2GTableType.Offers);
+                if (table != null)
+                {
+                    var offersTable = (O2GOffersTable)table;
+                    O2GOfferTableRow row;
+                    if (offersTable.findRow(offerId, out row))
+                    {
+                        if (row.SubscriptionStatus != Constants.SubscriptionStatuses.Tradable)
+                        {
+                            Console.WriteLine($"Error: {instrArg} is not subscribed for trading (status={row.SubscriptionStatus}).");
+                            Console.WriteLine($"  Use 'sub {instrArg}' to subscribe, then try again.");
+                            return false;
+                        }
+                    }
+                }
+            }
+            return true;
+        }
+
         /// <summary>
         /// 解析 OfferID：支持品种名称（EUR/USD、EURUSD）或直接 OfferID
         /// </summary>
@@ -1002,7 +1193,11 @@ namespace FxcmCli
             Console.WriteLine();
             Console.WriteLine("Query Commands:");
             Console.WriteLine("  accounts, acc             -list account information");
-            Console.WriteLine("  offers, of [all]          -list offers (symbols in watchlist only, or 'all')");
+            Console.WriteLine("  offers, of                -list offers in watchlist");
+            Console.WriteLine("  of all                    -list all offers");
+            Console.WriteLine("  of add <instr> [...]      -add instrument(s) to watchlist");
+            Console.WriteLine("  of remove <instr> [...]   -remove instrument(s) from watchlist");
+            Console.WriteLine("  of clean                  -clear watchlist");
             Console.WriteLine("  orders, ord [instr]       -list pending orders (filter by instrument)");
             Console.WriteLine("  trades, tr [instr]        -list open trades/positions (filter by instrument)");
             Console.WriteLine("  closed, cl [instr] [num]  -list closed trades (filter by instrument, limit count)");
@@ -1018,6 +1213,10 @@ namespace FxcmCli
             Console.WriteLine("  delete <orderId>                                          -delete an order");
             Console.WriteLine("  edit <orderId> [rate=X] [stop=X] [limit=X] [amount=X]     -edit an order");
             Console.WriteLine("  trail <orderId> <trailStep,0 to disable>                  -set trailing stop");
+            Console.WriteLine();
+            Console.WriteLine("Subscription Commands:");
+            Console.WriteLine("  sub <instrument>                                         -subscribe for trading (V/D -> T)");
+            Console.WriteLine("  unsub <instrument>                                       -unsubscribe (T -> V)");
             Console.WriteLine();
             Console.WriteLine("Other Commands:");
             Console.WriteLine("  status                                                   -show session status");

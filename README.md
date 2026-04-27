@@ -3,7 +3,7 @@
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4?logo=windows)](https://github.com/zhihonwa/fxcmcli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.0-blue.svg)](https://github.com/zhihonwa/fxcmcli)
+[![Version](https://img.shields.io/badge/version-1.0.5-blue.svg)](https://github.com/zhihonwa/fxcmcli)
 
 简易 FXCM 账户命令行客户端，可实现基本账户管理、交易、查询等功能。基于 C# (.NET 8) 和 FXCM ForexConnect API 构建。
 
@@ -11,6 +11,7 @@
 
 - **多账户 Profile 管理** — 添加、列表、删除账户配置，密码 DPAPI 加密存储
 - **一键登录** — 通过 `profileId` 快速切换并登录不同账户
+- **品种订阅** — MT4 Demo 账户需先 `sub` 订阅品种方可交易，状态一目了然
 - **实时行情** — 订阅/取消订阅品种，实时报价推送
 - **完整交易** — 市价单、限价单、止损单、止盈单、修改/删除/编辑订单
 - **持仓管理** — 查看持仓详情（含 riskAmount、maxWinAmount、grossPL 等）
@@ -44,61 +45,79 @@ dotnet build -c Release
 
 编译产物位于 `bin/Release/net8.0/fxcmcli.exe`。
 
-## 快速开始
+## Quick Start
 
-### 1. 添加账户 Profile
+> 还没有 Demo 账户？先去 [FXCM 注册](https://www.fxcm.com/uk/free-demo-account/) 一个。
+
+### Step 1: 添加 Profile 并获取 ID
 
 ```bash
 fxcmcli add profile mydemo
-```
+# 按提示输入账号、密码、类型（Demo/Real）
 
-按提示输入账户号、密码、账户类型（Demo/Real）和平台（MT4/TS2）：
-
-```
-Account Number: D123456789
-Password: ********
-Account Type (Demo/Real) [Demo]: Demo
-Platform (MT4/TS2) [TS2]: TS2
-```
-
-系统自动分配 `profileId`（0-10），密码以 DPAPI 加密存入 `appsettings.json`。
-
-### 2. 查看所有 Profile
-
-```bash
 fxcmcli ls
+# 记下 profileId，例如 7
 ```
 
-```
-ID   Name             AccNum         Type   Platform
-------------------------------------------------
-0    mydemo           D123456789     Demo   TS2
-3    mt4real          123456789      Real   MT4
-```
+### Step 2: 登录并订阅品种
 
-### 3. 登录交易
+> **MT4 Demo 账户的品种默认为 ViewOnly (V)，必须先订阅为 Tradable (T) 才能交易。**
 
 ```bash
-fxcmcli login 0
+fxcmcli login 7
 ```
 
 ```
-Connecting to mydemo...
-FXCM ForexConnect API CLI (C#)
-Login succeeded.
-fxcm>
+fxcm> of                         # 查看品种状态（Status 列: T/V/D）
+=== Offers ===
+Instrument          Bid        Ask   Spread   MinAmt  MinMargin  Status
+------------------------------------------------------------------
+EUR/USD         1.17270    1.17282      1.2     1000       0.09  V
+GBP/USD         1.35406    1.35421      1.5     1000       0.07  V
+
+fxcm> sub EUR/USD               # 订阅为 Tradable
+Subscribed EUR/USD for trading.
+
+fxcm> sub GBP/USD
+Subscribed GBP/USD for trading.
+
+fxcm> of                         # 确认状态变为 T
+=== Offers ===
+Instrument          Bid        Ask   Spread   MinAmt  MinMargin  Status
+------------------------------------------------------------------
+EUR/USD         1.17270    1.17282      1.2     1000       0.09  T
+GBP/USD         1.35406    1.35421      1.5     1000       0.07  T
+
+fxcm> q                         # 退出
 ```
 
-### 4. 其他顶层命令
+### Step 3: 更新 WatchList（可选）
 
-| 命令 | 说明 |
-|------|------|
-| `fxcmcli add profile <name>` | 创建账户配置 |
-| `fxcmcli ls` | 列出所有配置 |
-| `fxcmcli remove profile` | 交互式删除配置（需确认） |
-| `fxcmcli login <profileId>` | 登录并进入交互会话 |
-| `fxcmcli v` | 显示版本信息 |
-| `fxcmcli help` / `fxcmcli h` | 显示帮助 |
+在交互会话中用 `of add` 命令管理 watchlist，无需手工编辑配置文件：
+
+```
+fxcm> of add EUR/USD GBP/USD    # 添加到 watchlist
+fxcm> of                        # 查看 watchlist 中的品种
+fxcm> of remove USD/CHF         # 从 watchlist 移除
+fxcm> of clean                  # 清空 watchlist
+```
+
+变更自动持久化到 `appsettings.json`。
+
+### Step 4: 正式登录并交易
+
+```bash
+fxcmcli login 7
+```
+
+```
+fxcm> h                         # 查看所有命令
+fxcm> acc                       # 查看账户
+fxcm> buy EUR/USD 1000          # 买入
+fxcm> tr                        # 查看持仓
+fxcm> close all                 # 全部平仓
+fxcm> q
+```
 
 ## 交互式命令
 
@@ -109,12 +128,27 @@ fxcm>
 | 命令 | 别名 | 说明 |
 |------|------|------|
 | `accounts` | `acc` | 查看账户信息（余额、净值、已用保证金、盈亏） |
-| `offers [all]` | `of` | 查看报价（默认仅 WatchList，`all` 显示全部） |
+| `offers` | `of` | 查看 watchlist 中的报价（Status: T=Tradable, V=ViewOnly, D=Disable） |
+| `of all` | | 查看所有品种报价 |
+| `of add <instr> [...]` | | 添加品种到 watchlist（自动持久化） |
+| `of remove <instr> [...]` | | 从 watchlist 移除品种（自动持久化） |
+| `of clean` | | 清空 watchlist（自动持久化） |
 | `orders [instr]` | `ord` | 查看挂单（可按品种过滤） |
 | `trades [instr]` | `tr` | 查看持仓（可按品种过滤） |
 | `closed [instr] [num]` | `cl` | 查看已平仓交易 |
 | `getinfo <id>` | `gi` | 查看交易/订单详细信息 |
 | `summary` | `sum` | 按品种汇总持仓 |
+
+### 品种订阅
+
+> MT4 Demo 账户的品种默认状态为 V (ViewOnly)，需先订阅才能交易。
+
+| 命令 | 说明 |
+|------|------|
+| `sub <instr>` | 订阅品种，将其状态从 V/D 改为 T (Tradable) |
+| `unsub <instr>` | 取消订阅，将状态从 T 改为 V (ViewOnly) |
+
+订阅后，`of` 命令的 Status 列会从 `V` 变为 `T`，此时即可正常交易。
 
 ### 交易
 
@@ -184,6 +218,17 @@ fxcm> buy EUR/USD 1000
 fxcm> buy 1 1000
 ```
 
+## 顶层命令
+
+| 命令 | 说明 |
+|------|------|
+| `fxcmcli add profile <name>` | 创建账户配置（交互式输入账号/密码/类型） |
+| `fxcmcli ls` | 列出所有配置 |
+| `fxcmcli remove profile` | 交互式删除配置（需确认） |
+| `fxcmcli login <profileId>` | 登录并进入交互会话 |
+| `fxcmcli v` | 显示版本信息 |
+| `fxcmcli help` / `fxcmcli h` | 显示帮助（含 Quick Start） |
+
 ## 配置文件
 
 `appsettings.json` 存储账户 Profile 和 WatchList：
@@ -205,7 +250,7 @@ fxcm> buy 1 1000
 }
 ```
 
-> **安全提示**：密码使用 Windows DPAPI（`ProtectedData`）按当前用户加密，仅在同一 Windows 用户账户下可解密。`appsettings.json` 包含敏感信息，建议在 `.gitignore` 中排除。
+> **安全提示**：密码使用 Windows DPAPI（`ProtectedData`）按当前用户加密，仅在同一 Windows 用户账户下可解密。`appsettings.json` 包含敏感信息，已在 `.gitignore` 中排除。
 
 ## 项目结构
 
@@ -232,6 +277,7 @@ fxcmcli/
 
 - **双模式查询** — TableManager 本地缓存（零延迟），自动回退至 Request/Response 模式
 - **品种名解析** — 支持 `EUR/USD` 格式，通过 TableManager 自动映射为 OfferID
+- **品种订阅检测** — 交易前自动检测 `SubscriptionStatus`，未订阅品种提示 `sub` 命令
 - **异步请求/响应** — `SendRequestAndWait` 通过 `EventWaitHandle` 按 requestId 匹配响应
 - **关联订单查找** — `FindLinkedOrders` 通过 `TradeID` 关联查找 stop/limit 订单，双模式支持
 - **安全修改** — `modify` 命令自动删除已有 stop/limit 订单后再创建，避免冲突

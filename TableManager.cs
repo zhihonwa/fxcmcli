@@ -45,9 +45,9 @@ namespace FxcmCli
             }
 
             var offersTable = (O2GOffersTable)table;
-            Console.WriteLine("\n=== offers ===");
-            Console.WriteLine($"{"Instrument",-12} {"Bid",10} {"Ask",10} {"Spread",8} {"MinAmt",8} {"MinMargin",10}");
-            Console.WriteLine(new string('-', 58));
+            Console.WriteLine("\n=== Offers ===");
+            Console.WriteLine($"{"Instrument",-12} {"Bid",10} {"Ask",10} {"Spread",8} {"MinAmt",8} {"MinMargin",10} {"Status",-6}");
+            Console.WriteLine(new string('-', 66));
 
             var iterator = new O2GTableIterator();
             O2GOfferTableRow row;
@@ -59,9 +59,11 @@ namespace FxcmCli
                     continue;
                 }
                 var spread = (row.Ask - row.Bid) / row.PointSize;
-                // MinMargin = PipCost * baseUnitSize (交易最少数量需要的margin)
                 var minMargin = baseUnitSize > 0 ? row.PipCost * baseUnitSize : 0;
-                Console.WriteLine($"{row.Instrument,-12} {row.Bid,10:F5} {row.Ask,10:F5} {spread,8:F1} {baseUnitSize,8} {minMargin,10:F2}");
+                var status = row.SubscriptionStatus == Constants.SubscriptionStatuses.Tradable ? "T" :
+                             row.SubscriptionStatus == Constants.SubscriptionStatuses.ViewOnly ? "V" :
+                             row.SubscriptionStatus == Constants.SubscriptionStatuses.Disable ? "D" : row.SubscriptionStatus;
+                Console.WriteLine($"{row.Instrument,-12} {row.Bid,10:F5} {row.Ask,10:F5} {spread,8:F1} {baseUnitSize,8} {minMargin,10:F2} {status,-6}");
             }
         }
 

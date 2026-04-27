@@ -238,8 +238,8 @@ namespace FxcmCli
         {
             var reader = factory.createOffersTableReader(response);
             Console.WriteLine("\n=== Offers ===");
-            Console.WriteLine($"{"Instrument",-12} {"Bid",10} {"Ask",10} {"Spread",8} {"MinAmt",8} {"MinMargin",10}");
-            Console.WriteLine(new string('-', 58));
+            Console.WriteLine($"{"Instrument",-12} {"Bid",10} {"Ask",10} {"Spread",8} {"MinAmt",8} {"MinMargin",10} {"Status",-6}");
+            Console.WriteLine(new string('-', 66));
             for (int i = 0; i < reader.Count; i++)
             {
                 var row = reader.getRow(i);
@@ -249,13 +249,14 @@ namespace FxcmCli
                     continue;
                 }
                 var spread = (row.Ask - row.Bid) / row.PointSize;
-                // MinMargin: 交易最少数量(baseUnitSize)需要的margin
-                // 使用 ContractMultiplier * PointSize / Ask * baseUnitSize 近似计算
                 var midPrice = (row.Bid + row.Ask) / 2;
                 var minMargin = AccountBaseUnitSize > 0 && midPrice > 0
                     ? row.ContractMultiplier * row.PointSize / midPrice * AccountBaseUnitSize
                     : 0;
-                Console.WriteLine($"{row.Instrument,-12} {row.Bid,10:F5} {row.Ask,10:F5} {spread,8:F1} {AccountBaseUnitSize,8} {minMargin,10:F2}");
+                var status = row.SubscriptionStatus == Constants.SubscriptionStatuses.Tradable ? "T" :
+                             row.SubscriptionStatus == Constants.SubscriptionStatuses.ViewOnly ? "V" :
+                             row.SubscriptionStatus == Constants.SubscriptionStatuses.Disable ? "D" : row.SubscriptionStatus;
+                Console.WriteLine($"{row.Instrument,-12} {row.Bid,10:F5} {row.Ask,10:F5} {spread,8:F1} {AccountBaseUnitSize,8} {minMargin,10:F2} {status,-6}");
             }
         }
 
