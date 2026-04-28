@@ -82,9 +82,6 @@ namespace FxcmCli
                         case "mod":
                             ModifyTrade(args);
                             break;
-                        case "trail":
-                            SetTrailingStop(args);
-                            break;
                         case "delete":
                         case "del":
                             DeleteOrder(args);
@@ -1049,41 +1046,6 @@ namespace FxcmCli
             }
         }
 
-        private void SetTrailingStop(string[] args)
-        {
-            if (args.Length < 2)
-            {
-                Console.WriteLine("usage: trail <orderId> <trailStep>");
-                Console.WriteLine("  trailStep : number of pips for trailing distance (0 to disable)");
-                return;
-            }
-
-            var orderId = args[0];
-            if (!int.TryParse(args[1], out int trailStep))
-            {
-                Console.WriteLine("error: trailStep must be an integer.");
-                return;
-            }
-
-            var factory = _sessionManager.Session.getRequestFactory();
-            if (factory == null) { Console.WriteLine("error: failed to get request factory."); return; }
-
-            var valueMap = factory.createValueMap();
-            valueMap.setString(O2GRequestParamsEnum.Command, Constants.Commands.EditOrder);
-            valueMap.setString(O2GRequestParamsEnum.OrderID, orderId);
-            valueMap.setInt(O2GRequestParamsEnum.TrailStep, trailStep);
-
-            var request = factory.createOrderRequest(valueMap);
-            if (request == null) { Console.WriteLine($"error: {factory.getLastError()}"); return; }
-
-            Console.WriteLine($"setting trailing stop: OrderID={orderId}, TrailStep={trailStep}...");
-            var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
-            if (response != null) Console.WriteLine("trailing stop request completed.");
-        }
-
-        // --- 历史数据命令 ---
-
-
         // --- 辅助方法 ---
 
         private bool IsOfferTradable(string offerId, string instrArg)
@@ -1212,7 +1174,6 @@ namespace FxcmCli
             Console.WriteLine("  modify <tradeId> stop=<X> [limit=<X>]                     -modify a trade");
             Console.WriteLine("  delete <orderId>                                          -delete an order");
             Console.WriteLine("  edit <orderId> [rate=X] [stop=X] [limit=X] [amount=X]     -edit an order");
-            Console.WriteLine("  trail <orderId> <trailStep,0 to disable>                  -set trailing stop");
             Console.WriteLine();
             Console.WriteLine("Subscription Commands:");
             Console.WriteLine("  sub <instrument>                                         -subscribe for trading (V/D -> T)");

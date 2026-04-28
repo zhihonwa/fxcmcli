@@ -64,7 +64,7 @@ switch (command)
         break;
 
     case "v":
-        Console.WriteLine("version 1.0.5 by zhihonwa");
+        Console.WriteLine("version 1.0.6 by zhihonwa");
         break;
 
     default:
@@ -85,7 +85,7 @@ void RunSession(FxcmConfig config, int profileId = -1)
         return;
     }
 
-    Console.WriteLine("FXCM ForexConnect API CLI (C# v 1.0.5)");
+    Console.WriteLine("FXCM ForexConnect API CLI (C# v 1.0.6)");
 
     using var sessionManager = new SessionManager();
 
@@ -102,7 +102,7 @@ void RunSession(FxcmConfig config, int profileId = -1)
 
 void PrintHelp()
 {
-    Console.WriteLine("FXCM ForexConnect API CLI  v 1.0.5");
+    Console.WriteLine("FXCM ForexConnect API CLI  v 1.0.6");
     Console.WriteLine();
     Console.WriteLine("=== Quick Start ===");
     Console.WriteLine();
@@ -163,7 +163,6 @@ void PrintHelp()
     Console.WriteLine("    modify <tradeId> stop=<X> [limit=<X>]");
     Console.WriteLine("    delete <orderId>");
     Console.WriteLine("    edit <orderId> [rate=X] [stop=X] [limit=X] [amount=X]");
-    Console.WriteLine("    trail <orderId> <trailStep,0 to disable>");
     Console.WriteLine();
     Console.WriteLine("  Other:");
     Console.WriteLine("    status                    -show session status");

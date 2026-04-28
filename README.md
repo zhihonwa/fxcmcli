@@ -3,7 +3,7 @@
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
 [![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4?logo=windows)](https://github.com/zhihonwa/fxcmcli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.5-blue.svg)](https://github.com/zhihonwa/fxcmcli)
+[![Version](https://img.shields.io/badge/version-1.0.6-blue.svg)](https://github.com/zhihonwa/fxcmcli)
 
 简易 FXCM 账户命令行客户端，可实现基本账户管理、交易、查询等功能。基于 C# (.NET 8) 和 FXCM ForexConnect API 构建。
 
@@ -160,7 +160,6 @@ fxcm> q
 | `modify <tradeId> stop=<X> [limit=<X>]` | 修改止损/止盈 |
 | `delete <orderId>` | 删除挂单 |
 | `edit <orderId> [rate=X] [stop=X] [limit=X] [amount=X]` | 编辑挂单 |
-| `trail <orderId> <trailStep>` | 设置追踪止损（0 关闭） |
 
 ### 其他
 
