@@ -280,8 +280,9 @@ namespace FxcmCli
         {
             var reader = factory.createTradesTableReader(response);
             Console.WriteLine("\n=== Trades ===");
-            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BuySell",-4} {"Amount",8} {"PL",10} {"OpenRate",10} {"OpenTime",-16}");
-            Console.WriteLine(new string('-', 72));
+            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BuySell",-4} {"Amount",8} {"PL",10} {"Life",6} {"OpenRate",10} {"OpenTime",-16}");
+            Console.WriteLine(new string('-', 78));
+            var now = DateTime.UtcNow;
             for (int i = 0; i < reader.Count; i++)
             {
                 var row = reader.getRow(i);
@@ -291,7 +292,8 @@ namespace FxcmCli
                     continue;
                 }
                 var pl = CalcFloatingPL(row);
-                Console.WriteLine($"{row.TradeID,-12} {instrument,-12} {row.BuySell,-4} {row.Amount,8} {pl,10:F2} {row.OpenRate,10:F5} {row.OpenTime,-16:MM/dd HH:mm:ss}");
+                var life = (now - row.OpenTime).TotalHours;
+                Console.WriteLine($"{row.TradeID,-12} {instrument,-12} {row.BuySell,-4} {row.Amount,8} {pl,10:F2} {life,6:F1} {row.OpenRate,10:F5} {row.OpenTime,-16:MM/dd HH:mm:ss}");
             }
         }
 
@@ -335,6 +337,7 @@ namespace FxcmCli
             Console.WriteLine($"{"TradeID",-12} {"OfferID",-8} {"BuySell",-4} {"Amount",8} {"OpenRate",10} {"CloseRate",10} {"PL",10}");
             Console.WriteLine(new string('-', 62));
             int count = 0;
+            double totalPL = 0;
             for (int i = 0; i < reader.Count; i++)
             {
                 var row = reader.getRow(i);
@@ -342,9 +345,11 @@ namespace FxcmCli
                 if (ClosedTradeInstrumentFilter != null && !string.Equals(instrument, ClosedTradeInstrumentFilter, StringComparison.OrdinalIgnoreCase))
                     continue;
                 Console.WriteLine($"{row.TradeID,-12} {row.OfferID,-8} {row.BuySell,-4} {row.Amount,8} {row.OpenRate,10:F5} {row.CloseRate,10:F5} {row.GrossPL,10:F2}");
+                totalPL += row.GrossPL;
                 count++;
                 if (ClosedTradeLimit > 0 && count >= ClosedTradeLimit) break;
             }
+            Console.WriteLine($"  sum = {totalPL:F2}");
         }
 
         private void HandleOrderResponse(O2GResponseReaderFactory factory, O2GResponse response, string requestId)

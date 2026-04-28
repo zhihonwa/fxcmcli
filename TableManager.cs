@@ -114,9 +114,10 @@ namespace FxcmCli
 
             var tradesTable = (O2GTradesTable)table;
             Console.WriteLine("\n=== Trades ===");
-            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BuySell",-4} {"Amount",8} {"PL",10} {"OpenRate",10} {"UsedMargin",10}");
-            Console.WriteLine(new string('-', 66));
+            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BuySell",-4} {"Amount",8} {"PL",10} {"Life",6} {"OpenRate",10} {"UsedMargin",10}");
+            Console.WriteLine(new string('-', 72));
 
+            var now = DateTime.UtcNow;
             var iterator = new O2GTableIterator();
             O2GTradeTableRow row;
             while (tradesTable.getNextRow(iterator, out row))
@@ -125,7 +126,8 @@ namespace FxcmCli
                 {
                     continue;
                 }
-                Console.WriteLine($"{row.TradeID,-12} {row.Instrument,-12} {row.BuySell,-4} {row.Amount,8} {row.GrossPL,10:F2} {row.OpenRate,10:F5} {row.UsedMargin,10:F2}");
+                var life = (now - row.OpenTime).TotalHours;
+                Console.WriteLine($"{row.TradeID,-12} {row.Instrument,-12} {row.BuySell,-4} {row.Amount,8} {row.GrossPL,10:F2} {life,6:F1} {row.OpenRate,10:F5} {row.UsedMargin,10:F2}");
             }
         }
 
@@ -142,14 +144,17 @@ namespace FxcmCli
             var iterator = new O2GTableIterator();
             O2GClosedTradeTableRow row;
             int count = 0;
+            double totalPL = 0;
             while (closedTable.getNextRow(iterator, out row))
             {
                 if (instrument != null && !row.Instrument.Equals(instrument, StringComparison.OrdinalIgnoreCase))
                     continue;
                 Console.WriteLine($"{row.TradeID,-12} {row.Instrument,-12} {row.BuySell,-4} {row.Amount,8} {row.OpenRate,10:F5} {row.CloseRate,10:F5} {row.GrossPL,10:F2}");
+                totalPL += row.GrossPL;
                 count++;
                 if (limit > 0 && count >= limit) break;
             }
+            Console.WriteLine($"  sum = {totalPL:F2}");
         }
 
         public void PrintSummary()
@@ -164,10 +169,13 @@ namespace FxcmCli
 
             var iterator = new O2GTableIterator();
             O2GSummaryTableRow row;
+            double totalPL = 0;
             while (summaryTable.getNextRow(iterator, out row))
             {
                 Console.WriteLine($"{row.Instrument,-12} {row.Amount,10:F0} {row.BuyAmount,10:F0} {row.SellAmount,10:F0} {row.GrossPL,10:F2} {row.NetPL,10:F2} {row.UsedMargin,10:F2}");
+                totalPL += row.GrossPL;
             }
+            Console.WriteLine($"  sum = {totalPL:F2}");
         }
 
         /// <summary>
