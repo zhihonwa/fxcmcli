@@ -726,18 +726,27 @@ namespace FxcmCli
                 var buySell = row.BuySell;
                 var openRate = row.OpenRate;
 
+                double pl = 0;
                 if (buySell == "B")
                 {
                     entry.BuyAmt += amount;
                     entry.Amount += amount;
-                    if (bid > 0) entry.PL += (bid - openRate) * amount;
+                    if (bid > 0) pl = (bid - openRate) * amount;
                 }
                 else
                 {
                     entry.SellAmt += amount;
                     entry.Amount -= amount;
-                    if (ask > 0) entry.PL += (openRate - ask) * amount;
+                    if (ask > 0) pl = (openRate - ask) * amount;
                 }
+
+                if (!InstrumentResolver.IsQuoteCurrencyUsd(instrument))
+                {
+                    var currentPrice = buySell == "B" ? bid : ask;
+                    if (currentPrice > 0) pl /= currentPrice;
+                }
+
+                entry.PL += pl;
                 summary[offerId] = entry;
             }
 
