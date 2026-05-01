@@ -93,8 +93,8 @@ namespace FxcmCli
 
             var ordersTable = (O2GOrdersTable)table;
             Console.WriteLine("\n=== Orders ===");
-            Console.WriteLine($"{"OrderID",-12} {"Instrument",-12} {"Type",-6} {"BuySell",-7} {"Amount",8} {"Rate",10} {"Stop",10} {"Limit",10} {"Status",-10}");
-            Console.WriteLine(new string('-', 85));
+            Console.WriteLine($"{"OrderID",-12} {"Instrument",-12} {"Type",-6} {"BS",-3} {"Amount",8} {"Rate",10} {"Stop",10} {"Limit",10} {"Status",-10}");
+            Console.WriteLine(new string('-', 81));
 
             var iterator = new O2GTableIterator();
             O2GOrderTableRow row;
@@ -103,7 +103,7 @@ namespace FxcmCli
                 var instr = FindInstrument(row.OfferID) ?? row.OfferID;
                 if (instrument != null && !instr.Equals(instrument, StringComparison.OrdinalIgnoreCase))
                     continue;
-                Console.WriteLine($"{row.OrderID,-12} {instr,-12} {row.Type,-6} {row.BuySell,-7} {row.Amount,8} {row.Rate,10:F5} {row.Stop,10:F5} {row.Limit,10:F5} {row.Status,-10}");
+                Console.WriteLine($"{row.OrderID,-12} {instr,-12} {row.Type,-6} {row.BuySell,-3} {row.Amount,8} {row.Rate,10:F5} {row.Stop,10:F5} {row.Limit,10:F5} {row.Status,-10}");
             }
         }
 
@@ -114,8 +114,8 @@ namespace FxcmCli
 
             var tradesTable = (O2GTradesTable)table;
             Console.WriteLine("\n=== Trades ===");
-            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BuySell",-7} {"Amount",8} {"PL",10} {"Life",6} {"OpenRate",10} {"UsedMargin",10}");
-            Console.WriteLine(new string('-', 75));
+            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BS",-3} {"Amount",8} {"PL",10} {"Life",6} {"OpenRate",10} {"UsedMargin",10}");
+            Console.WriteLine(new string('-', 71));
 
             var now = DateTime.UtcNow;
             var iterator = new O2GTableIterator();
@@ -127,7 +127,7 @@ namespace FxcmCli
                     continue;
                 }
                 var life = (now - row.OpenTime).TotalHours;
-                Console.WriteLine($"{row.TradeID,-12} {row.Instrument,-12} {row.BuySell,-7} {row.Amount,8} {row.GrossPL,10:F2} {life,6:F1} {row.OpenRate,10:F5} {row.UsedMargin,10:F2}");
+                Console.WriteLine($"{row.TradeID,-12} {row.Instrument,-12} {row.BuySell,-3} {row.Amount,8} {row.GrossPL,10:F2} {life,6:F1} {row.OpenRate,10:F5} {row.UsedMargin,10:F2}");
             }
         }
 
@@ -138,8 +138,8 @@ namespace FxcmCli
 
             var closedTable = (O2GClosedTradesTable)table;
             Console.WriteLine("\n=== Closed Trades ===");
-            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BuySell",-7} {"Amount",8} {"OpenRate",10} {"CloseRate",10} {"PL",10}");
-            Console.WriteLine(new string('-', 69));
+            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BS",-3} {"Amount",8} {"OpenRate",10} {"CloseRate",10} {"PL",10}");
+            Console.WriteLine(new string('-', 65));
 
             var iterator = new O2GTableIterator();
             O2GClosedTradeTableRow row;
@@ -148,7 +148,7 @@ namespace FxcmCli
             {
                 if (instrument != null && !row.Instrument.Equals(instrument, StringComparison.OrdinalIgnoreCase))
                     continue;
-                Console.WriteLine($"{row.TradeID,-12} {row.Instrument,-12} {row.BuySell,-7} {row.Amount,8} {row.OpenRate,10:F5} {row.CloseRate,10:F5} {row.GrossPL,10:F2}");
+                Console.WriteLine($"{row.TradeID,-12} {row.Instrument,-12} {row.BuySell,-3} {row.Amount,8} {row.OpenRate,10:F5} {row.CloseRate,10:F5} {row.GrossPL,10:F2}");
                 count++;
                 if (limit > 0 && count >= limit) break;
             }

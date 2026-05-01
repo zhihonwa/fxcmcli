@@ -752,7 +752,7 @@ namespace FxcmCli
 
             Console.WriteLine("\n=== Summary ===");
             Console.WriteLine($"{"Instrument",-12} {"Amount",10} {"BuyAmt",10} {"SellAmt",10} {"PL",10}");
-            Console.WriteLine(new string('-', 52));
+            Console.WriteLine(new string('-', 56));
             double totalPL = 0;
             foreach (var kv in summary)
             {
