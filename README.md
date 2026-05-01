@@ -1,15 +1,16 @@
 # fxcmcli
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4?logo=windows)](https://github.com/zhihonwa/fxcmcli)
+[![Platform](https://img.shields.io/badge/platform-Windows%20x64%20%7C%20Linux%20x64-blue)](https://github.com/zhihonwa/fxcmcli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Version](https://img.shields.io/badge/version-1.0.10-blue.svg)](https://github.com/zhihonwa/fxcmcli)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](https://github.com/zhihonwa/fxcmcli)
 
-简易 FXCM 账户命令行客户端，可实现基本账户管理、交易、查询等功能。基于 C# (.NET 8) 和 FXCM ForexConnect API 构建。
+简易 FXCM 账户命令行客户端，可实现基本账户管理、交易、查询等功能。基于 C# (.NET 8) 和 FXCM ForexConnect API 构建。支持 **Windows x64** 和 **Linux x64**。
 
 ## 功能特性
 
-- **多账户 Profile 管理** — 添加、列表、删除账户配置，密码 DPAPI 加密存储
+- **跨平台** — 同时支持 Windows x64 和 Linux x64（Ubuntu 20.04+）
+- **多账户 Profile 管理** — 添加、列表、删除账户配置，密码加密存储（Windows: DPAPI, Linux: AES-256-GCM）
 - **一键登录** — 通过 `profileId` 快速切换并登录不同账户
 - **品种订阅** — MT4 Demo 账户需先 `sub` 订阅品种方可交易，状态一目了然
 - **实时行情** — 订阅/取消订阅品种，实时报价推送
@@ -22,7 +23,7 @@
 | 依赖 | 版本要求 |
 |------|---------|
 | .NET SDK | 8.0+ |
-| 操作系统 | Windows x64 |
+| 操作系统 | Windows x64 或 Linux x64 (glibc 2.31+, Ubuntu 20.04+) |
 | FXCM 账户 | Demo 或 Real |
 | ForexConnect 运行库 | 已包含在 `libs/` 目录 |
 

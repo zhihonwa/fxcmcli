@@ -40,6 +40,34 @@ namespace FxcmCli
         private static readonly string SettingsPath = Path.Combine(AppContext.BaseDirectory, "appsettings.json");
         private static readonly byte[] Entropy = Encoding.UTF8.GetBytes("fxcmcli-profile-entropy-2026");
 
+#if WINDOWS
+        private static readonly byte[] DpapiEntropy = Encoding.UTF8.GetBytes("fxcmcli-dpapi-entropy-2026");
+#else
+        private static readonly string KeyPath = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".fxcmcli", "key");
+        private static readonly byte[] AesKey = GetOrCreateAesKey();
+
+        private static byte[] GetOrCreateAesKey()
+        {
+            try
+            {
+                if (File.Exists(KeyPath))
+                {
+                    return Convert.FromBase64String(File.ReadAllText(KeyPath).Trim());
+                }
+                var dir = Path.GetDirectoryName(KeyPath)!;
+                Directory.CreateDirectory(dir);
+                var key = RandomNumberGenerator.GetBytes(32);
+                File.WriteAllText(KeyPath, Convert.ToBase64String(key));
+                return key;
+            }
+            catch
+            {
+                return RandomNumberGenerator.GetBytes(32);
+            }
+        }
+#endif
+
         public static AppSettings LoadSettings()
         {
             if (!File.Exists(SettingsPath)) return new AppSettings();
@@ -106,17 +134,40 @@ namespace FxcmCli
         public static string EncryptPassword(string password)
         {
             var bytes = Encoding.UTF8.GetBytes(password);
-            var encrypted = ProtectedData.Protect(bytes, Entropy, DataProtectionScope.CurrentUser);
+#if WINDOWS
+            var encrypted = ProtectedData.Protect(bytes, DpapiEntropy, DataProtectionScope.CurrentUser);
             return Convert.ToBase64String(encrypted);
+#else
+            var iv = RandomNumberGenerator.GetBytes(12);
+            var tag = new byte[16];
+            var cipher = new byte[bytes.Length];
+            using var aes = new AesGcm(AesKey, 16);
+            aes.Encrypt(iv, bytes, cipher, tag);
+            var result = new byte[iv.Length + cipher.Length + tag.Length];
+            Buffer.BlockCopy(iv, 0, result, 0, iv.Length);
+            Buffer.BlockCopy(cipher, 0, result, iv.Length, cipher.Length);
+            Buffer.BlockCopy(tag, 0, result, iv.Length + cipher.Length, tag.Length);
+            return Convert.ToBase64String(result);
+#endif
         }
 
         public static string? DecryptPassword(string encPassword)
         {
             try
             {
-                var bytes = Convert.FromBase64String(encPassword);
-                var decrypted = ProtectedData.Unprotect(bytes, Entropy, DataProtectionScope.CurrentUser);
+                var data = Convert.FromBase64String(encPassword);
+#if WINDOWS
+                var decrypted = ProtectedData.Unprotect(data, DpapiEntropy, DataProtectionScope.CurrentUser);
                 return Encoding.UTF8.GetString(decrypted);
+#else
+                var iv = data[..12];
+                var tag = data[^16..];
+                var cipher = data[12..^16];
+                var plain = new byte[cipher.Length];
+                using var aes = new AesGcm(AesKey, 16);
+                aes.Decrypt(iv, cipher, tag, plain);
+                return Encoding.UTF8.GetString(plain);
+#endif
             }
             catch
             {
@@ -170,10 +221,10 @@ namespace FxcmCli
 
             Console.Write("Account Type (Demo/Real) [Demo]: ");
             var accountType = Console.ReadLine()?.Trim() ?? "";
-            if (string.IsNullOrEmpty(accountType)) accountType = "Demo";
-            if (accountType != "Demo" && accountType != "Real")
+            if (string.IsNullOrEmpty(accountType)) accountType = "demo";
+            if (accountType != "demo" && accountType != "real")
             {
-                Console.WriteLine("Error: Account type must be Demo or Real.");
+                Console.WriteLine("Error: Account type must be demo or real.");
                 return;
             }
 

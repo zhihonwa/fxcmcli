@@ -1,21 +1,25 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <PlatformTarget>x64</PlatformTarget> <!-- 对齐 64 位 API -->
-    <Version>1.0.10</Version>
-    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <Version>1.1.0</Version>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <IncludeNativeLibsForSelfExtract>true</IncludeNativeLibsForSelfExtract>
   </PropertyGroup>
 
+  <!-- WINDOWS 编译符号（用于条件编译 DPAPI vs AES-GCM） -->
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == ''">
+    <DefineConstants>$(DefineConstants);WINDOWS</DefineConstants>
+  </PropertyGroup>
+
+  <!-- fxcore2 托管互操作程序集（跨平台，纯 IL） -->
   <ItemGroup>
-    <!-- 仅仅也只允许 reference 这一个托管 DLL！ -->
     <Reference Include="fxcore2">
-      <HintPath>fxcore2.dll</HintPath>
+      <HintPath>libs\shared\fxcore2.dll</HintPath>
     </Reference>
   </ItemGroup>
 
@@ -23,16 +27,28 @@
     <None Include="appsettings.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
-  <!-- 将 libs/ 下的托管 shim DLL 复制到输出根目录 -->
+  <!-- 跨平台托管 DLL（fxcore2 已通过 Reference 引用，此处复制 netcore 辅助 DLL） -->
   <ItemGroup>
-    <Content Include="libs\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <Content Include="libs\shared\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
   </ItemGroup>
 
-  <!-- 将 libs/native/ 下的原生 C++ DLL 复制到输出根目录（扁平化，确保同一目录可被发现） -->
-  <ItemGroup>
-    <Content Include="libs\native\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  <!-- Windows 原生库 -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == ''">
+    <Content Include="libs\win-x64\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <Content Include="libs\win-x64\native\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
   </ItemGroup>
-  <ItemGroup>
+
+  <!-- Linux 原生库 -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64'">
+    <Content Include="libs\linux-x64\*.so*" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <!-- Windows 平台加密 (DPAPI) -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64' Or '$(RuntimeIdentifier)' == ''">
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.7" />
+  </ItemGroup>
+
+  <!-- Linux 平台加密 (AES-GCM via System.Cryptography) -->
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64'">
   </ItemGroup>
 </Project>
