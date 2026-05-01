@@ -264,15 +264,15 @@ namespace FxcmCli
         {
             var reader = factory.createOrdersTableReader(response);
             Console.WriteLine("\n=== Orders ===");
-            Console.WriteLine($"{"OrderID",-12} {"Instrument",-12} {"Type",-6} {"BuySell",-4} {"Amount",8} {"Rate",10} {"Status",-10}");
-            Console.WriteLine(new string('-', 62));
+            Console.WriteLine($"{"OrderID",-12} {"Instrument",-12} {"Type",-6} {"BuySell",-7} {"Amount",8} {"Rate",10} {"Status",-10}");
+            Console.WriteLine(new string('-', 65));
             for (int i = 0; i < reader.Count; i++)
             {
                 var row = reader.getRow(i);
                 var instrument = ResolveInstrument(row.OfferID);
                 if (OrderInstrumentFilter != null && !string.Equals(instrument, OrderInstrumentFilter, StringComparison.OrdinalIgnoreCase))
                     continue;
-                Console.WriteLine($"{row.OrderID,-12} {instrument,-12} {row.Type,-6} {row.BuySell,-4} {row.Amount,8} {row.Rate,10:F5} {row.Status,-10}");
+                Console.WriteLine($"{row.OrderID,-12} {instrument,-12} {row.Type,-6} {row.BuySell,-7} {row.Amount,8} {row.Rate,10:F5} {row.Status,-10}");
             }
         }
 
@@ -280,8 +280,8 @@ namespace FxcmCli
         {
             var reader = factory.createTradesTableReader(response);
             Console.WriteLine("\n=== Trades ===");
-            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BuySell",-4} {"Amount",8} {"PL",10} {"Life",6} {"OpenRate",10} {"OpenTime",-16}");
-            Console.WriteLine(new string('-', 78));
+            Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BuySell",-7} {"Amount",8} {"PL",10} {"Life",6} {"OpenRate",10} {"OpenTime",-16}");
+            Console.WriteLine(new string('-', 81));
             var now = DateTime.UtcNow;
             for (int i = 0; i < reader.Count; i++)
             {
@@ -293,7 +293,7 @@ namespace FxcmCli
                 }
                 var pl = CalcFloatingPL(row);
                 var life = (now - row.OpenTime).TotalHours;
-                Console.WriteLine($"{row.TradeID,-12} {instrument,-12} {row.BuySell,-4} {row.Amount,8} {pl,10:F2} {life,6:F1} {row.OpenRate,10:F5} {row.OpenTime,-16:MM/dd HH:mm:ss}");
+                Console.WriteLine($"{row.TradeID,-12} {instrument,-12} {row.BuySell,-7} {row.Amount,8} {pl,10:F2} {life,6:F1} {row.OpenRate,10:F5} {row.OpenTime,-16:MM/dd HH:mm:ss}");
             }
         }
 
@@ -334,8 +334,8 @@ namespace FxcmCli
         {
             var reader = factory.createClosedTradesTableReader(response);
             Console.WriteLine("\n=== Closed Trades ===");
-            Console.WriteLine($"{"TradeID",-12} {"OfferID",-8} {"BuySell",-4} {"Amount",8} {"OpenRate",10} {"CloseRate",10} {"PL",10}");
-            Console.WriteLine(new string('-', 62));
+            Console.WriteLine($"{"TradeID",-12} {"OfferID",-8} {"BuySell",-7} {"Amount",8} {"OpenRate",10} {"CloseRate",10} {"PL",10}");
+            Console.WriteLine(new string('-', 65));
             int count = 0;
             double totalPL = 0;
             for (int i = 0; i < reader.Count; i++)
@@ -344,7 +344,7 @@ namespace FxcmCli
                 var instrument = ResolveInstrument(row.OfferID);
                 if (ClosedTradeInstrumentFilter != null && !string.Equals(instrument, ClosedTradeInstrumentFilter, StringComparison.OrdinalIgnoreCase))
                     continue;
-                Console.WriteLine($"{row.TradeID,-12} {row.OfferID,-8} {row.BuySell,-4} {row.Amount,8} {row.OpenRate,10:F5} {row.CloseRate,10:F5} {row.GrossPL,10:F2}");
+                Console.WriteLine($"{row.TradeID,-12} {row.OfferID,-8} {row.BuySell,-7} {row.Amount,8} {row.OpenRate,10:F5} {row.CloseRate,10:F5} {row.GrossPL,10:F2}");
                 totalPL += row.GrossPL;
                 count++;
                 if (ClosedTradeLimit > 0 && count >= ClosedTradeLimit) break;
