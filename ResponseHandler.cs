@@ -239,7 +239,7 @@ namespace FxcmCli
             var reader = factory.createOffersTableReader(response);
             Console.WriteLine("\n=== Offers ===");
             Console.WriteLine($"{"Instrument",-12} {"Bid",10} {"Ask",10} {"Spread",8} {"MinAmt",8} {"MinMargin",10} {"Status",-6}");
-            Console.WriteLine(new string('-', 66));
+            Console.WriteLine(new string('-', 70));
             for (int i = 0; i < reader.Count; i++)
             {
                 var row = reader.getRow(i);
@@ -265,7 +265,7 @@ namespace FxcmCli
             var reader = factory.createOrdersTableReader(response);
             Console.WriteLine("\n=== Orders ===");
             Console.WriteLine($"{"OrderID",-12} {"Instrument",-12} {"Type",-6} {"BS",-3} {"Amount",8} {"Rate",10} {"Status",-10}");
-            Console.WriteLine(new string('-', 61));
+            Console.WriteLine(new string('-', 63));
             for (int i = 0; i < reader.Count; i++)
             {
                 var row = reader.getRow(i);
@@ -281,7 +281,7 @@ namespace FxcmCli
             var reader = factory.createTradesTableReader(response);
             Console.WriteLine("\n=== Trades ===");
             Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BS",-3} {"Amount",8} {"PL",10} {"Life",6} {"OpenRate",10} {"OpenTime",-16}");
-            Console.WriteLine(new string('-', 77));
+            Console.WriteLine(new string('-', 82));
             var now = DateTime.UtcNow;
             for (int i = 0; i < reader.Count; i++)
             {

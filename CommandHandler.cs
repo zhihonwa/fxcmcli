@@ -1172,15 +1172,13 @@ namespace FxcmCli
 
         private void PrintHelp()
         {
-            Console.WriteLine("this is a lightweight cli for fxcm accounts");
             Console.WriteLine();
             Console.WriteLine("Query Commands:");
             Console.WriteLine("  accounts, acc             -list account information");
             Console.WriteLine("  offers, of                -list offers in watchlist");
             Console.WriteLine("  of all                    -list all offers");
-            Console.WriteLine("  of add <instr> [...]      -add instrument(s) to watchlist");
-            Console.WriteLine("  of remove <instr> [...]   -remove instrument(s) from watchlist");
-            Console.WriteLine("  of clean                  -clear watchlist");
+            Console.WriteLine("  of add <instr>|remove <instr>|clean");
+            Console.WriteLine("                            -add/remove/clear instrument(s) from watchlist");
             Console.WriteLine("  orders, ord [instr]       -list pending orders (filter by instrument)");
             Console.WriteLine("  trades, tr [instr]        -list open trades/positions (filter by instrument)");
             Console.WriteLine("  closed, cl [instr] [num]  -list closed trades (filter by instrument, limit count)");
@@ -1195,15 +1193,17 @@ namespace FxcmCli
             Console.WriteLine("  modify <tradeId> stop=<X> [limit=<X>]                     -modify a trade");
             Console.WriteLine("  delete <orderId>                                          -delete an order");
             Console.WriteLine("  edit <orderId> [rate=X] [stop=X] [limit=X] [amount=X]     -edit an order");
+
             Console.WriteLine();
             Console.WriteLine("Subscription Commands:");
-            Console.WriteLine("  sub <instrument>                                         -subscribe for trading (V/D -> T)");
-            Console.WriteLine("  unsub <instrument>                                       -unsubscribe (T -> V)");
+            Console.WriteLine("  sub <instrument>           -subscribe for trading (V/D -> T)");
+            Console.WriteLine("  unsub <instrument>         -unsubscribe (T -> V)");
+            
             Console.WriteLine();
             Console.WriteLine("Other Commands:");
-            Console.WriteLine("  status                                                   -show session status");
-            Console.WriteLine("  help, h                                                  -show this help message");
-            Console.WriteLine("  exit, quit, q                                            -exit this application");
+            Console.WriteLine("  status                      -show session status");
+            Console.WriteLine("  help, h                     -show this help message");
+            Console.WriteLine("  exit, quit, q               -exit this application");
 
         }
     }
