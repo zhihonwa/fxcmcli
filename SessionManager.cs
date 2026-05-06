@@ -94,6 +94,7 @@ namespace FxcmCli
             ConnectionType = config.ConnectionType;
             _responseHandler.SuppressCommandResponse = true;
             _responseHandler.SuppressTableOutput = true;
+            _session.useTableManager(O2GTableManagerMode.Yes, null);
             _session.login(config.Login, config.Password, config.ConnectionUrl, config.ConnectionType);
 
             _syncEvent.WaitOne();
@@ -106,13 +107,20 @@ namespace FxcmCli
                 return false;
             }
 
-            // 启用 TableManager
-            TableManager = new TableManager(_session);
-            _session.useTableManager(O2GTableManagerMode.Yes, TableManager);
-
-            if (!TableManager.WaitForLoad())
+            var tm = _session.getTableManager();
+            if (tm != null)
             {
-                TableManager = null;
+                var status = tm.getStatus();
+                while (status == O2GTableManagerStatus.TablesLoading)
+                {
+                    Thread.Sleep(50);
+                    status = tm.getStatus();
+                }
+                if (status == O2GTableManagerStatus.TablesLoaded)
+                {
+                    TableManager = new TableManager(_session);
+                    TableManager.SetTableManager(tm);
+                }
             }
 
             LoadInstrumentMap();
@@ -752,7 +760,7 @@ namespace FxcmCli
 
             Console.WriteLine("\n=== Summary ===");
             Console.WriteLine($"{"Instrument",-12} {"Amount",10} {"BuyAmt",10} {"SellAmt",10} {"PL",10}");
-            Console.WriteLine(new string('-', 56));
+            Console.WriteLine(new string('-', 62));
             double totalPL = 0;
             foreach (var kv in summary)
             {
@@ -773,10 +781,16 @@ namespace FxcmCli
         {
             if (TableManager != null)
             {
-                var table = TableManager.GetTable(O2GTableType.Accounts);
-                if (table != null)
+                var tm = TableManager;
+                var rawTable = tm.GetTable(O2GTableType.Accounts);
+                if (rawTable == null)
                 {
-                    var accountsTable = (O2GAccountsTable)table;
+                    var sessionTm = _session.getTableManager();
+                    if (sessionTm != null) rawTable = sessionTm.getTable(O2GTableType.Accounts);
+                }
+                if (rawTable != null)
+                {
+                    var accountsTable = (O2GAccountsTable)rawTable;
                     var iterator = new O2GTableIterator();
                     O2GAccountTableRow row;
                     if (accountsTable.getNextRow(iterator, out row))
@@ -807,6 +821,105 @@ namespace FxcmCli
             }
 
             return 0;
+        }
+
+        private double? GetTotalPL()
+        {
+            var factory = _session.getRequestFactory();
+            if (factory == null) return null;
+
+            var request = CreateRefreshRequest(factory, O2GTableType.Trades);
+            if (request == null) return null;
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return null;
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return null;
+
+            var reader = readerFactory.createTradesTableReader(response);
+            double totalPL = 0;
+
+            for (int i = 0; i < reader.Count; i++)
+            {
+                var row = reader.getRow(i);
+                var offerId = row.OfferID;
+                var (bid, ask) = GetOfferPrice(offerId);
+                var openRate = row.OpenRate;
+                var amount = row.Amount;
+                var buySell = row.BuySell;
+
+                double pl = 0;
+                if (buySell == "B" && bid > 0)
+                    pl = (bid - openRate) * amount;
+                else if (buySell == "S" && ask > 0)
+                    pl = (openRate - ask) * amount;
+
+                var instrument = ResolveInstrumentName(offerId);
+                if (!InstrumentResolver.IsQuoteCurrencyUsd(instrument))
+                {
+                    var currentPrice = buySell == "B" ? bid : ask;
+                    if (currentPrice > 0) pl /= currentPrice;
+                }
+
+                totalPL += pl;
+            }
+            return totalPL;
+        }
+
+        public void PrintAccountsFallback()
+        {
+            double? totalPL = GetTotalPL();
+
+            var tm = _session.getTableManager();
+            if (tm != null)
+            {
+                var rawTable = tm.getTable(O2GTableType.Accounts);
+                if (rawTable != null)
+                {
+                    var accountsTable = (O2GAccountsTable)rawTable;
+                    Console.WriteLine("\n=== Accounts ===");
+                    Console.WriteLine($"{"ID",-12} {"Balance",10} {"Equity",10} {"BaseUnit",10} {"UsdMrgn",10} {"AvailMrgn",10} {"AvailMrgnPct",12}");
+                    Console.WriteLine(new string('-', 74));
+
+                    var iterator = new O2GTableIterator();
+                    O2GAccountTableRow row;
+                    while (accountsTable.getNextRow(iterator, out row))
+                    {
+                        Console.WriteLine($"{row.AccountID,-12} {row.Balance,10:F2} {row.Equity,10:F2} {row.BaseUnitSize,10} {row.UsedMargin,10:F2} {row.UsableMargin,10:F2} {row.UsableMarginInPercentage,12}");
+                    }
+                    return;
+                }
+            }
+
+            // Final fallback: O2GAccountRow (no Equity/UsedMargin/UsableMargin)
+            var factory = _session.getRequestFactory();
+            if (factory == null) return;
+
+            var request = CreateRefreshRequest(factory, O2GTableType.Accounts);
+            if (request == null) return;
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return;
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return;
+
+            var reader = readerFactory.createAccountsTableReader(response);
+
+            Console.WriteLine("\n=== Accounts ===");
+            Console.WriteLine($"{"ID",-12} {"Balance",10} {"Equity",10} {"BaseUnit",10} {"UsdMrgn",10} {"AvailMrgn",10} {"AvailMrgnPct",12}");
+            Console.WriteLine(new string('-', 74));
+            for (int i = 0; i < reader.Count; i++)
+            {
+                var row = reader.getRow(i);
+                var equity = totalPL.HasValue ? row.Balance + totalPL.Value : row.M2MEquity;
+                Console.WriteLine($"{row.AccountID,-12} {row.Balance,10:F2} {equity,10:F2} {row.BaseUnitSize,10} {"--",10} {"--",10} {"--",12}");
+            }
         }
 
         /// <summary>

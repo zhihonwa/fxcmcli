@@ -20,6 +20,12 @@ namespace FxcmCli
             _session = session;
         }
 
+        public void SetTableManager(O2GTableManager tableManager)
+        {
+            _tableManager = tableManager;
+            _isLoaded = true;
+        }
+
         public bool WaitForLoad(int timeoutMs = 15000)
         {
             return _loadedEvent.WaitOne(timeoutMs) && _isLoaded;
@@ -67,23 +73,25 @@ namespace FxcmCli
             }
         }
 
-        public void PrintAccounts()
+        public bool PrintAccounts()
         {
-            var table = GetTable(O2GTableType.Accounts);
-            if (table == null) return;
+            if (_tableManager == null) return false;
+
+            var table = _tableManager.getTable(O2GTableType.Accounts);
+            if (table == null) return false;
 
             var accountsTable = (O2GAccountsTable)table;
             Console.WriteLine("\n=== Accounts ===");
-            Console.WriteLine($"{"ID",-12} {"Balance",12} {"Equity",12} {"UsedMargin",12} {"UsableMargin",12} {"MaintMargin",12} {"Maint%",8} {"PL",10}");
-            Console.WriteLine(new string('-', 90));
+            Console.WriteLine($"{"ID",-12} {"Balance",10} {"Equity",10} {"BaseUnit",10} {"UsdMrgn",10} {"AvailMrgn",10} {"AvailMrgnPct",12}");
+            Console.WriteLine(new string('-', 74));
 
             var iterator = new O2GTableIterator();
             O2GAccountTableRow row;
             while (accountsTable.getNextRow(iterator, out row))
             {
-                var usableMaintMargin = row.Equity - row.UsedMargin3;
-                Console.WriteLine($"{row.AccountID,-12} {row.Balance,12:F2} {row.Equity,12:F2} {row.UsedMargin,12:F2} {row.UsableMargin,12:F2} {usableMaintMargin,12:F2} {row.UsableMaintMarginInPercentage,8} {row.GrossPL,10:F2}");
+                Console.WriteLine($"{row.AccountID,-12} {row.Balance,10:F2} {row.Equity,10:F2} {row.BaseUnitSize,10} {row.UsedMargin,10:F2} {row.UsableMargin,10:F2} {row.UsableMarginInPercentage,12}");
             }
+            return true;
         }
 
         public void PrintOrders(string? instrument = null)
@@ -93,8 +101,8 @@ namespace FxcmCli
 
             var ordersTable = (O2GOrdersTable)table;
             Console.WriteLine("\n=== Orders ===");
-            Console.WriteLine($"{"OrderID",-12} {"Instrument",-12} {"Type",-6} {"BS",-3} {"Amount",8} {"Rate",10} {"Stop",10} {"Limit",10} {"Status",-10}");
-            Console.WriteLine(new string('-', 81));
+            Console.WriteLine($"{"OrderID",-12} {"Instrument",-12} {"Type",-6} {"BS",-3} {"Amount",8} {"Rate",10} {"Status",-10}");
+            Console.WriteLine(new string('-', 63));
 
             var iterator = new O2GTableIterator();
             O2GOrderTableRow row;
@@ -103,7 +111,7 @@ namespace FxcmCli
                 var instr = FindInstrument(row.OfferID) ?? row.OfferID;
                 if (instrument != null && !instr.Equals(instrument, StringComparison.OrdinalIgnoreCase))
                     continue;
-                Console.WriteLine($"{row.OrderID,-12} {instr,-12} {row.Type,-6} {row.BuySell,-3} {row.Amount,8} {row.Rate,10:F5} {row.Stop,10:F5} {row.Limit,10:F5} {row.Status,-10}");
+                Console.WriteLine($"{row.OrderID,-12} {instr,-12} {row.Type,-6} {row.BuySell,-3} {row.Amount,8} {row.Rate,10:F5} {row.Status,-10}");
             }
         }
 
@@ -242,24 +250,12 @@ namespace FxcmCli
 
         internal O2GTable? GetTable(O2GTableType type)
         {
-            if (_tableManager == null)
-            {
-                Console.WriteLine("TableManager not loaded.");
-                return null;
-            }
+            if (_tableManager == null) return null;
 
             var table = _tableManager.getTable(type);
-            if (table == null)
-            {
-                Console.WriteLine($"Table {type} not available.");
-                return null;
-            }
+            if (table == null) return null;
 
-            if (table.getStatus() != O2GTableStatus.Refreshed)
-            {
-                Console.WriteLine($"Table {type} is {table.getStatus()}, not ready.");
-                return null;
-            }
+            if (table.getStatus() != O2GTableStatus.Refreshed) return null;
 
             return table;
         }

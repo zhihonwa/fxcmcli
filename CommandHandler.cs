@@ -120,12 +120,10 @@ namespace FxcmCli
         {
             if (_sessionManager.TableManager != null)
             {
-                _sessionManager.TableManager.PrintAccounts();
+                if (_sessionManager.TableManager.PrintAccounts())
+                    return;
             }
-            else
-            {
-                _sessionManager.RefreshTable(O2GTableType.Accounts);
-            }
+            _sessionManager.PrintAccountsFallback();
         }
 
         private void QueryOffers(string[] args)

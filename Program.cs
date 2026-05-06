@@ -64,7 +64,7 @@ switch (command)
         break;
 
     case "v":
-        Console.WriteLine("version 1.1.1 by zhihonwa");
+        Console.WriteLine("version 1.1.2 by zhihonwa");
         break;
 
     default:
@@ -85,7 +85,7 @@ void RunSession(FxcmConfig config, int profileId = -1)
         return;
     }
 
-    Console.WriteLine("FXCM ForexConnect API CLI (C# v 1.1.1)");
+    Console.WriteLine("FXCM ForexConnect API CLI (C# v 1.1.2)");
 
     using var sessionManager = new SessionManager();
 
@@ -102,7 +102,7 @@ void RunSession(FxcmConfig config, int profileId = -1)
 
 void PrintHelp()
 {
-    Console.WriteLine("FXCM ForexConnect API CLI  v 1.1.1");
+    Console.WriteLine("FXCM ForexConnect API CLI  v 1.1.2");
     Console.WriteLine();
     Console.WriteLine("Usage:");
     Console.WriteLine("  fxcmcli add profile <name>      -create a new account profile");
@@ -116,8 +116,9 @@ void PrintHelp()
     Console.WriteLine();
     Console.WriteLine("  #given you already have a demo or live FXCM account");
     Console.WriteLine();
-    Console.WriteLine("  Step 1  Add profile: fxcmcli add profile mydemo    #you got e.g. profileId=7"); 
-    Console.WriteLine("  Step 2  Login: fxcmcli login 7        #connect to account )");
-    Console.WriteLine("  Step 3  Trade:  buy EUR/USD 1000      # place a trade");
+    Console.WriteLine("  Step 1  fxcmcli add profile mydemo  #add profile. e.g. profileId=7"); 
+    Console.WriteLine("  Step 2  fxcmcli login 7             #connect to account )");
+    Console.WriteLine("  Step 3  h                           #usage help");
+    Console.WriteLine("  Step 4  buy EUR/USD 1000            #place a trade");
     Console.WriteLine();
 }
