@@ -761,6 +761,52 @@ namespace FxcmCli
                 totalPL += s.PL;
             }
             Console.WriteLine($"  sum = {totalPL:F2}");
+            var balance = GetBalance();
+            if (balance > 0)
+            {
+                var pct = totalPL / balance * 100;
+                Console.WriteLine($"  pct = {pct:F2}%");
+            }
+        }
+
+        public double GetBalance()
+        {
+            if (TableManager != null)
+            {
+                var table = TableManager.GetTable(O2GTableType.Accounts);
+                if (table != null)
+                {
+                    var accountsTable = (O2GAccountsTable)table;
+                    var iterator = new O2GTableIterator();
+                    O2GAccountTableRow row;
+                    if (accountsTable.getNextRow(iterator, out row))
+                    {
+                        return row.Balance;
+                    }
+                }
+            }
+
+            var factory = _session.getRequestFactory();
+            if (factory == null) return 0;
+
+            var request = factory.createRefreshTableRequest(O2GTableType.Accounts);
+            if (request == null) return 0;
+
+            _responseHandler.SuppressTableOutput = true;
+            var response = _responseHandler.SendRequestAndWait(request);
+            _responseHandler.SuppressTableOutput = false;
+            if (response == null) return 0;
+
+            var readerFactory = _session.getResponseReaderFactory();
+            if (readerFactory == null) return 0;
+
+            var reader = readerFactory.createAccountsTableReader(response);
+            if (reader.Count > 0)
+            {
+                return reader.getRow(0).Balance;
+            }
+
+            return 0;
         }
 
         /// <summary>

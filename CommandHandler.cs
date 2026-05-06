@@ -311,6 +311,27 @@ namespace FxcmCli
             {
                 // Summary 不支持 createRefreshTableRequest，从 Trades 自行计算
                 _sessionManager.PrintSummaryFromTrades();
+                return;
+            }
+
+            // pct line for TableManager path (PrintSummaryFromTrades prints pct internally)
+            var balance = _sessionManager.GetBalance();
+            if (balance > 0)
+            {
+                var table = _sessionManager.TableManager.GetTable(O2GTableType.Summary);
+                if (table != null)
+                {
+                    var summaryTable = (O2GSummaryTable)table;
+                    double totalPL = 0;
+                    var iterator = new O2GTableIterator();
+                    O2GSummaryTableRow row;
+                    while (summaryTable.getNextRow(iterator, out row))
+                    {
+                        totalPL += row.NetPL;
+                    }
+                    var pct = totalPL / balance * 100;
+                    Console.WriteLine($"  pct = {pct:F2}%");
+                }
             }
         }
 

@@ -164,12 +164,15 @@ namespace FxcmCli
             Console.WriteLine($"{"Instrument",-12} {"Amount",10} {"BuyAmt",10} {"SellAmt",10} {"GrossPL",10} {"NetPL",10} {"UsedMargin",10}");
             Console.WriteLine(new string('-', 72));
 
+            double totalPL = 0;
             var iterator = new O2GTableIterator();
             O2GSummaryTableRow row;
             while (summaryTable.getNextRow(iterator, out row))
             {
                 Console.WriteLine($"{row.Instrument,-12} {row.Amount,10:F0} {row.BuyAmount,10:F0} {row.SellAmount,10:F0} {row.GrossPL,10:F2} {row.NetPL,10:F2} {row.UsedMargin,10:F2}");
+                totalPL += row.NetPL;
             }
+            Console.WriteLine($"  sum = {totalPL:F2}");
         }
 
         /// <summary>

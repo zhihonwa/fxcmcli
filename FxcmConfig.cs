@@ -26,7 +26,7 @@ namespace FxcmCli
                 try
                 {
                     var json = File.ReadAllText(configPath);
-                    var fileConfig = JsonSerializer.Deserialize<FxcmConfig>(json);
+                    var fileConfig = JsonSerializer.Deserialize(json, AppJsonContext.Default.FxcmConfig);
                     if (fileConfig != null)
                     {
                         config = fileConfig;

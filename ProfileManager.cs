@@ -9,6 +9,11 @@ using System.Text.Json.Serialization;
 
 namespace FxcmCli
 {
+    [JsonSourceGenerationOptions(WriteIndented = true)]
+    [JsonSerializable(typeof(AppSettings))]
+    [JsonSerializable(typeof(FxcmConfig))]
+    internal partial class AppJsonContext : JsonSerializerContext { }
+
     public class ProfileConfig
     {
         [JsonPropertyName("profileId")]
@@ -20,7 +25,7 @@ namespace FxcmCli
         [JsonPropertyName("encPassword")]
         public string EncPassword { get; set; } = "";
         [JsonPropertyName("accountType")]
-        public string AccountType { get; set; } = "Demo";
+        public string AccountType { get; set; } = "demo";
         [JsonPropertyName("platform")]
         public string Platform { get; set; } = "TS2";
         [JsonPropertyName("connectionUrl")]
@@ -49,7 +54,7 @@ namespace FxcmCli
                 var doc = JsonDocument.Parse(json);
                 if (doc.RootElement.TryGetProperty("profiles", out _))
                 {
-                    return JsonSerializer.Deserialize<AppSettings>(json) ?? new AppSettings();
+                    return JsonSerializer.Deserialize(json, AppJsonContext.Default.AppSettings) ?? new AppSettings();
                 }
                 return new AppSettings();
             }
@@ -61,45 +66,7 @@ namespace FxcmCli
 
         public static void SaveSettings(AppSettings settings)
         {
-            var options = new JsonSerializerOptions { WriteIndented = true };
-
-            string json;
-            if (File.Exists(SettingsPath))
-            {
-                try
-                {
-                    var existingJson = File.ReadAllText(SettingsPath);
-                    using var doc = JsonDocument.Parse(existingJson);
-                    var root = doc.RootElement;
-
-                    var dict = new Dictionary<string, object?>();
-                    foreach (var prop in root.EnumerateObject())
-                    {
-                        if (prop.NameEquals("profiles"))
-                        {
-                            dict["profiles"] = settings.Profiles;
-                        }
-                        else
-                        {
-                            dict[prop.Name] = JsonSerializer.Deserialize<object?>(prop.Value.GetRawText());
-                        }
-                    }
-                    if (!dict.ContainsKey("profiles"))
-                    {
-                        dict["profiles"] = settings.Profiles;
-                    }
-                    json = JsonSerializer.Serialize(dict, options);
-                }
-                catch
-                {
-                    json = JsonSerializer.Serialize(settings, options);
-                }
-            }
-            else
-            {
-                json = JsonSerializer.Serialize(settings, options);
-            }
-
+            var json = JsonSerializer.Serialize(settings, AppJsonContext.Default.AppSettings);
             File.WriteAllText(SettingsPath, json);
         }
 
@@ -168,12 +135,12 @@ namespace FxcmCli
                 return;
             }
 
-            Console.Write("Account Type (Demo/Real) [Demo]: ");
+            Console.Write("Account Type (demo/real) [demo]: ");
             var accountType = Console.ReadLine()?.Trim() ?? "";
-            if (string.IsNullOrEmpty(accountType)) accountType = "Demo";
-            if (accountType != "Demo" && accountType != "Real")
+            if (string.IsNullOrEmpty(accountType)) accountType = "demo";
+            if (accountType != "demo" && accountType != "real")
             {
-                Console.WriteLine("Error: Account type must be Demo or Real.");
+                Console.WriteLine("Error: Account type must be 'demo' or 'real'.");
                 return;
             }
 

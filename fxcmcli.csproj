@@ -5,8 +5,9 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PlatformTarget>x64</PlatformTarget> <!-- 对齐 64 位 API -->
-    <Version>1.0.10</Version>
+    <Version>1.1.1</Version>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <NoWarn>CA1416</NoWarn>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
     <IncludeNativeLibsForSelfExtract>true</IncludeNativeLibsForSelfExtract>
