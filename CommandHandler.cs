@@ -10,19 +10,32 @@ namespace FxcmCli
         private readonly SessionManager _sessionManager;
         private readonly List<string> _watchList;
         private readonly int _profileId;
+        private readonly string _profileName;
 
         public CommandHandler(SessionManager sessionManager, List<string> watchList, int profileId = -1)
         {
             _sessionManager = sessionManager;
             _watchList = watchList;
             _profileId = profileId;
+
+            if (profileId >= 0)
+            {
+                var settings = ProfileManager.LoadSettings();
+                var profile = ProfileManager.FindProfile(settings, profileId);
+                _profileName = profile?.ProfileName ?? "";
+            }
+            else
+            {
+                _profileName = "";
+            }
         }
 
         public void Run()
         {
             while (true)
             {
-                Console.Write("\nfxcm> ");
+                var prompt = string.IsNullOrEmpty(_profileName) ? "\nfxcm> " : $"\n({_profileName}) fxcm> ";
+                Console.Write(prompt);
                 var input = Console.ReadLine();
                 if (input == null) break;
 

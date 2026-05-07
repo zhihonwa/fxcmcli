@@ -53,7 +53,7 @@ namespace FxcmCli
             var offersTable = (O2GOffersTable)table;
             Console.WriteLine("\n=== Offers ===");
             Console.WriteLine($"{"Instrument",-12} {"Bid",10} {"Ask",10} {"Spread",8} {"MinAmt",8} {"MinMargin",10} {"Status",-6}");
-            Console.WriteLine(new string('-', 66));
+            Console.WriteLine(new string('-', 79));
 
             var iterator = new O2GTableIterator();
             O2GOfferTableRow row;
@@ -83,7 +83,7 @@ namespace FxcmCli
             var accountsTable = (O2GAccountsTable)table;
             Console.WriteLine("\n=== Accounts ===");
             Console.WriteLine($"{"ID",-12} {"Balance",10} {"Equity",10} {"BaseUnit",10} {"UsdMrgn",10} {"AvailMrgn",10} {"AvailMrgnPct",12}");
-            Console.WriteLine(new string('-', 74));
+            Console.WriteLine(new string('-', 81));
 
             var iterator = new O2GTableIterator();
             O2GAccountTableRow row;
@@ -123,7 +123,7 @@ namespace FxcmCli
             var tradesTable = (O2GTradesTable)table;
             Console.WriteLine("\n=== Trades ===");
             Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BS",-3} {"Amount",8} {"PL",10} {"Life",6} {"OpenRate",10} {"UsedMargin",10}");
-            Console.WriteLine(new string('-', 71));
+            Console.WriteLine(new string('-', 78));
 
             var now = DateTime.UtcNow;
             var iterator = new O2GTableIterator();
@@ -147,7 +147,7 @@ namespace FxcmCli
             var closedTable = (O2GClosedTradesTable)table;
             Console.WriteLine("\n=== Closed Trades ===");
             Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BS",-3} {"Amount",8} {"OpenRate",10} {"CloseRate",10} {"PL",10}");
-            Console.WriteLine(new string('-', 65));
+            Console.WriteLine(new string('-', 71));
 
             var iterator = new O2GTableIterator();
             O2GClosedTradeTableRow row;
@@ -170,7 +170,7 @@ namespace FxcmCli
             var summaryTable = (O2GSummaryTable)table;
             Console.WriteLine("\n=== Summary ===");
             Console.WriteLine($"{"Instrument",-12} {"Amount",10} {"BuyAmt",10} {"SellAmt",10} {"GrossPL",10} {"NetPL",10} {"UsedMargin",10}");
-            Console.WriteLine(new string('-', 72));
+            Console.WriteLine(new string('-', 79));
 
             double totalPL = 0;
             var iterator = new O2GTableIterator();

@@ -226,7 +226,7 @@ namespace FxcmCli
             var reader = factory.createAccountsTableReader(response);
             Console.WriteLine("\n=== Accounts ===");
             Console.WriteLine($"{"ID",-12} {"Balance",10} {"Equity",10} {"BaseUnit",10} {"UsdMrgn",10} {"AvailMrgn",10} {"AvailMrgnPct",12}");
-            Console.WriteLine(new string('-', 80));
+            Console.WriteLine(new string('-', 81));
             for (int i = 0; i < reader.Count; i++)
             {
                 var row = reader.getRow(i);
@@ -239,7 +239,7 @@ namespace FxcmCli
             var reader = factory.createOffersTableReader(response);
             Console.WriteLine("\n=== Offers ===");
             Console.WriteLine($"{"Instrument",-12} {"Bid",10} {"Ask",10} {"Spread",8} {"MinAmt",8} {"MinMargin",10} {"Status",-6}");
-            Console.WriteLine(new string('-', 74));
+            Console.WriteLine(new string('-', 79));
             for (int i = 0; i < reader.Count; i++)
             {
                 var row = reader.getRow(i);
@@ -281,7 +281,7 @@ namespace FxcmCli
             var reader = factory.createTradesTableReader(response);
             Console.WriteLine("\n=== Trades ===");
             Console.WriteLine($"{"TradeID",-12} {"Instrument",-12} {"BS",-3} {"Amount",8} {"PL",10} {"Life",6} {"OpenRate",10} {"OpenTime",-16}");
-            Console.WriteLine(new string('-', 89));
+            Console.WriteLine(new string('-', 78));
             var now = DateTime.UtcNow;
             for (int i = 0; i < reader.Count; i++)
             {
@@ -335,7 +335,7 @@ namespace FxcmCli
             var reader = factory.createClosedTradesTableReader(response);
             Console.WriteLine("\n=== Closed Trades ===");
             Console.WriteLine($"{"TradeID",-12} {"OfferID",-8} {"BS",-3} {"Amount",8} {"OpenRate",10} {"CloseRate",10} {"PL",10}");
-            Console.WriteLine(new string('-', 73));
+            Console.WriteLine(new string('-', 71));
             int count = 0;
             double totalPL = 0;
             for (int i = 0; i < reader.Count; i++)

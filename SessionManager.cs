@@ -147,7 +147,7 @@ namespace FxcmCli
             Console.WriteLine("logging out...");
             _session.logout();
             _syncEvent.WaitOne(5000);
-            Console.WriteLine("logged out.");
+            Console.WriteLine("bye.");
         }
 
         public void Dispose()
@@ -760,7 +760,7 @@ namespace FxcmCli
 
             Console.WriteLine("\n=== Summary ===");
             Console.WriteLine($"{"Instrument",-12} {"Amount",10} {"BuyAmt",10} {"SellAmt",10} {"PL",10}");
-            Console.WriteLine(new string('-', 62));
+            Console.WriteLine(new string('-', 79));
             double totalPL = 0;
             foreach (var kv in summary)
             {
@@ -882,7 +882,7 @@ namespace FxcmCli
                     var accountsTable = (O2GAccountsTable)rawTable;
                     Console.WriteLine("\n=== Accounts ===");
                     Console.WriteLine($"{"ID",-12} {"Balance",10} {"Equity",10} {"BaseUnit",10} {"UsdMrgn",10} {"AvailMrgn",10} {"AvailMrgnPct",12}");
-                    Console.WriteLine(new string('-', 74));
+                    Console.WriteLine(new string('-', 81));
 
                     var iterator = new O2GTableIterator();
                     O2GAccountTableRow row;
@@ -913,7 +913,7 @@ namespace FxcmCli
 
             Console.WriteLine("\n=== Accounts ===");
             Console.WriteLine($"{"ID",-12} {"Balance",10} {"Equity",10} {"BaseUnit",10} {"UsdMrgn",10} {"AvailMrgn",10} {"AvailMrgnPct",12}");
-            Console.WriteLine(new string('-', 74));
+            Console.WriteLine(new string('-', 81));
             for (int i = 0; i < reader.Count; i++)
             {
                 var row = reader.getRow(i);
