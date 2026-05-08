@@ -152,14 +152,17 @@ namespace FxcmCli
             var iterator = new O2GTableIterator();
             O2GClosedTradeTableRow row;
             int count = 0;
+            double totalPL = 0;
             while (closedTable.getNextRow(iterator, out row))
             {
                 if (instrument != null && !row.Instrument.Equals(instrument, StringComparison.OrdinalIgnoreCase))
                     continue;
                 Console.WriteLine($"{row.TradeID,-12} {row.Instrument,-12} {row.BuySell,-3} {row.Amount,8} {row.OpenRate,10:F5} {row.CloseRate,10:F5} {row.GrossPL,10:F2}");
+                totalPL += row.GrossPL;
                 count++;
                 if (limit > 0 && count >= limit) break;
             }
+            Console.WriteLine($"  sum = {totalPL:F2}");
         }
 
         public void PrintSummary()

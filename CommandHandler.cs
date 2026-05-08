@@ -34,7 +34,7 @@ namespace FxcmCli
         {
             while (true)
             {
-                var prompt = string.IsNullOrEmpty(_profileName) ? "\nfxcm> " : $"\n({_profileName}) fxcm> ";
+                var prompt = string.IsNullOrEmpty(_profileName) ? "\nfxcmcli> " : $"\n({_profileName}) fxcmcli> ";
                 Console.Write(prompt);
                 var input = Console.ReadLine();
                 if (input == null) break;
