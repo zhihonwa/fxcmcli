@@ -1,7 +1,7 @@
 # fxcmcli
 
 [![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?logo=dotnet)](https://dotnet.microsoft.com/)
-[![Platform](https://img.shields.io/badge/platform-Windows%20x64-0078D4?logo=windows)](https://github.com/zhihonwa/fxcmcli)
+[![Platform](https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20(x64)-0078D4)](https://github.com/zhihonwa/fxcmcli)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 [![Version](https://img.shields.io/badge/version-1.1.4-blue.svg)](https://github.com/zhihonwa/fxcmcli)
 
@@ -22,7 +22,7 @@
 | 依赖 | 版本要求 |
 |------|---------|
 | .NET SDK | 8.0+ |
-| 操作系统 | Windows x64 |
+| 操作系统 | Windows x64 / Linux x64 |
 | FXCM 账户 | Demo 或 Real |
 | ForexConnect 运行库 | 已包含在 `libs/` 目录 |
 
@@ -43,7 +43,60 @@ dotnet build
 dotnet build -c Release
 ```
 
-编译产物位于 `bin/Release/net8.0/fxcmcli.exe`。
+编译产物位于 `bin/Release/net8.0/win-x64/publish/fxcmcli.exe`。
+
+## Linux 编译
+
+### 1. 准备 Linux 原生库
+
+从 [FXCM ForexConnect API for Linux](https://www.fxcm.com/) 下载 Linux 版本，或使用已有路径：
+
+```bash
+# 复制 Linux 库到项目（Windows 上执行 Git Bash）
+./copy-linux-libs.sh /path/to/ForexConnectAPI-1.6.5-Linux-x86_64
+```
+
+这会将 `.so` 文件复制到 `libs/linux-x64/` 目录。
+
+### 2. 编译 Linux 版本
+
+```bash
+# 方式一：使用构建脚本  
+chmod +x build-linux.sh
+./build-linux.sh
+
+# 方式二：直接使用 dotnet publish
+dotnet publish -c Release -r linux-x64 --self-contained true
+```
+
+编译产物位于 `bin/Release/net8.0/linux-x64/publish/`。
+
+### 3. Linux 服务器部署
+
+```bash
+# 1. 将 publish 目录传输到服务器
+scp -r bin/Release/net8.0/linux-x64/publish/ user@server:/opt/fxcmcli/
+
+# 2. 在服务器上设置权限
+chmod +x /opt/fxcmcli/fxcmcli
+
+# 3. 设置库路径（确保能找到 .so 文件）
+export LD_LIBRARY_PATH=/opt/fxcmcli:$LD_LIBRARY_PATH
+
+# 4. 运行
+cd /opt/fxcmcli
+./fxcmcli
+```
+
+### 4. 持久化 LD_LIBRARY_PATH（可选）
+
+```bash
+# 添加到 ~/.bashrc 或 ~/.profile
+echo 'export LD_LIBRARY_PATH=/opt/fxcmcli:$LD_LIBRARY_PATH' >> ~/.bashrc
+source ~/.bashrc
+```
+
+> **注意**：Linux 版本使用 AES 加密存储密码（基于用户名+机器名生成密钥），而非 Windows DPAPI。同一 Linux 用户在同一机器上可正常解密。
 
 ## Quick Start
 
@@ -257,19 +310,22 @@ fxcm> buy 1 1000
 fxcmcli/
 ├── Program.cs              入口点，CLI 命令分发
 ├── FxcmConfig.cs           配置类（appsettings.json + 命令行参数）
-├── ProfileManager.cs       多 Profile 管理（DPAPI 加密、CRUD）
+├── ProfileManager.cs       多 Profile 管理（DPAPI/AES 加密、CRUD）
 ├── SessionManager.cs       会话管理（登录/登出/TableManager/交易查找）
 ├── ResponseHandler.cs      响应处理（7 种表类型 + 实时推送）
 ├── TableManager.cs         本地表缓存（TableRow 迭代 + 品种查找）
 ├── CommandHandler.cs       交互式命令处理（30+ 命令）
 ├── appsettings.json        运行时配置（Profile + WatchList）
-├── fxcmcli.csproj          项目配置（.NET 8 + fxcore2 + DPAPI）
+├── fxcmcli.csproj          项目配置（.NET 8 + fxcore2 + 跨平台支持）
 ├── fxcore2.dll             FXCM ForexConnect 托管互操作程序集
+├── build-linux.sh          Linux 构建脚本
+├── copy-linux-libs.sh      Linux 库复制脚本
 └── libs/                   原生运行时依赖
     ├── ForexConnectShim.dll
     ├── pricehistorymgr_netcore.dll
     ├── quotesmgr2_netcore.dll
-    └── native/             C++ 运行时 DLL（60+ 文件）
+    ├── native/             Windows C++ 运行时 DLL（60+ 文件）
+    └── linux-x64/          Linux C++ 运行时 .so（需复制）
 ```
 
 ## 架构设计
@@ -280,7 +336,7 @@ fxcmcli/
 - **异步请求/响应** — `SendRequestAndWait` 通过 `EventWaitHandle` 按 requestId 匹配响应
 - **关联订单查找** — `FindLinkedOrders` 通过 `TradeID` 关联查找 stop/limit 订单，双模式支持
 - **安全修改** — `modify` 命令自动删除已有 stop/limit 订单后再创建，避免冲突
-- **DPAPI 加密** — Profile 密码使用 Windows `ProtectedData` 加密，绑定当前用户
+- **跨平台加密** — Windows 使用 DPAPI，Linux 使用 AES（基于用户名+机器名生成密钥）
 
 ## 贡献指南
 

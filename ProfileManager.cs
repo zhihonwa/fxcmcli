@@ -73,7 +73,11 @@ namespace FxcmCli
         public static string EncryptPassword(string password)
         {
             var bytes = Encoding.UTF8.GetBytes(password);
+#if LINUX
+            var encrypted = AesEncrypt(bytes);
+#else
             var encrypted = ProtectedData.Protect(bytes, Entropy, DataProtectionScope.CurrentUser);
+#endif
             return Convert.ToBase64String(encrypted);
         }
 
@@ -82,7 +86,11 @@ namespace FxcmCli
             try
             {
                 var bytes = Convert.FromBase64String(encPassword);
+#if LINUX
+                var decrypted = AesDecrypt(bytes);
+#else
                 var decrypted = ProtectedData.Unprotect(bytes, Entropy, DataProtectionScope.CurrentUser);
+#endif
                 return Encoding.UTF8.GetString(decrypted);
             }
             catch
@@ -90,6 +98,34 @@ namespace FxcmCli
                 return null;
             }
         }
+
+#if LINUX
+        private static readonly string AesKeyBase = Environment.UserName + Environment.MachineName + "fxcmcli-linux-key-2026";
+        private static readonly byte[] AesKey = SHA256.HashData(Encoding.UTF8.GetBytes(AesKeyBase));
+        private static readonly byte[] AesIv = new byte[16]; // Zero IV for simplicity (key is unique per user+machine)
+
+        private static byte[] AesEncrypt(byte[] data)
+        {
+            using var aes = Aes.Create();
+            aes.Key = AesKey;
+            aes.IV = AesIv;
+            aes.Mode = CipherMode.CBC;
+            aes.Padding = PaddingMode.PKCS7;
+            using var encryptor = aes.CreateEncryptor();
+            return encryptor.TransformFinalBlock(data, 0, data.Length);
+        }
+
+        private static byte[] AesDecrypt(byte[] data)
+        {
+            using var aes = Aes.Create();
+            aes.Key = AesKey;
+            aes.IV = AesIv;
+            aes.Mode = CipherMode.CBC;
+            aes.Padding = PaddingMode.PKCS7;
+            using var decryptor = aes.CreateDecryptor();
+            return decryptor.TransformFinalBlock(data, 0, data.Length);
+        }
+#endif
 
         public static int NextProfileId(AppSettings settings)
         {
