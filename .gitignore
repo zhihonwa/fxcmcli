@@ -5,6 +5,9 @@ obj/
 ## IDE
 .vs/
 .vscode/
+.arts/
+.claude/
+.opencode
 .idea/
 *.user
 *.suo
