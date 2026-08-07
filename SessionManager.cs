@@ -594,7 +594,7 @@ namespace FxcmCli
                         {
                             continue;
                         }
-                        result.Add(new TradeInfo { TradeId = row.TradeID, OfferId = row.OfferID, BuySell = row.BuySell, OpenOrderID = row.OpenOrderID, Amount = row.Amount });
+                        result.Add(new TradeInfo { TradeId = row.TradeID, OfferId = row.OfferID, BuySell = row.BuySell, OpenOrderID = row.OpenOrderID, Amount = row.Amount, OpenRate = row.OpenRate, Stop = row.Stop, Limit = row.Limit });
                     }
                     return result;
                 }
@@ -624,7 +624,7 @@ namespace FxcmCli
                 {
                     continue;
                 }
-                result.Add(new TradeInfo { TradeId = row.TradeID, OfferId = row.OfferID, BuySell = row.BuySell, OpenOrderID = row.OpenOrderID, Amount = row.Amount });
+                result.Add(new TradeInfo { TradeId = row.TradeID, OfferId = row.OfferID, BuySell = row.BuySell, OpenOrderID = row.OpenOrderID, Amount = row.Amount, OpenRate = row.OpenRate });
             }
             return result;
         }

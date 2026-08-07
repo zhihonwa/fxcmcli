@@ -11,6 +11,7 @@ namespace FxcmCli
         private readonly List<string> _watchList;
         private readonly int _profileId;
         private readonly string _profileName;
+        private TrailManager? _trailManager;
 
         public CommandHandler(SessionManager sessionManager, List<string> watchList, int profileId = -1)
         {
@@ -102,6 +103,13 @@ namespace FxcmCli
                         case "edit":
                             EditOrder(args);
                             break;
+                        case "breakeven":
+                        case "be":
+                            BreakevenCommand(args);
+                            break;
+                        case "trail":
+                            TrailCommand(args);
+                            break;
                         case "sub":
                             SubscribeOffer(args);
                             break;
@@ -114,6 +122,7 @@ namespace FxcmCli
                         case "exit":
                         case "quit":
                         case "q":
+                            _trailManager?.Dispose();
                             return;
                         default:
                             Console.WriteLine($"unknown command: {command}. type 'help' for available commands.");
@@ -1156,6 +1165,262 @@ namespace FxcmCli
         }
 
         /// <summary>
+        /// breakeven/be 命令：将指定 trade、品种或所有 open trades 的止损设为保本价（含点差）
+        /// </summary>
+        private void BreakevenCommand(string[] args)
+        {
+            var trades = new List<TradeInfo>();
+
+            if (args.Length == 0)
+            {
+                trades = _sessionManager.GetAllTrades();
+                if (trades.Count == 0)
+                {
+                    Console.WriteLine("no open trades.");
+                    return;
+                }
+            }
+            else
+            {
+                var arg = args[0];
+                var trade = _sessionManager.FindTradeInfo(arg);
+                if (trade != null)
+                {
+                    trades.Add(trade);
+                }
+                else
+                {
+                    trades = _sessionManager.GetAllTrades(arg);
+                    if (trades.Count == 0)
+                    {
+                        Console.WriteLine($"no open trades found for '{arg}'.");
+                        return;
+                    }
+                }
+            }
+
+            var factory = _sessionManager.Session.getRequestFactory();
+            if (factory == null) { Console.WriteLine("error: failed to get request factory."); return; }
+
+            var accountId = GetFirstAccountId();
+            int processed = 0, skipped = 0;
+
+            foreach (var trade in trades)
+            {
+                var (bid, ask) = _sessionManager.GetOfferPrice(trade.OfferId);
+                if (bid <= 0 || ask <= 0)
+                {
+                    Console.WriteLine($"skip {trade.TradeId}: cannot get offer price.");
+                    skipped++;
+                    continue;
+                }
+
+                var spread = ask - bid;
+                double breakevenPrice;
+                if (trade.BuySell == Constants.Buy)
+                    breakevenPrice = trade.OpenRate + spread;
+                else
+                    breakevenPrice = trade.OpenRate - spread;
+
+                if (trade.Stop > 0)
+                {
+                    if (trade.BuySell == Constants.Buy && trade.Stop >= breakevenPrice)
+                    {
+                        Console.WriteLine($"skip {trade.TradeId} ({trade.BuySell}): stop={trade.Stop:F5} already at/above breakeven={breakevenPrice:F5}");
+                        skipped++;
+                        continue;
+                    }
+                    if (trade.BuySell == Constants.Sell && trade.Stop <= breakevenPrice && trade.Stop > 0)
+                    {
+                        Console.WriteLine($"skip {trade.TradeId} ({trade.BuySell}): stop={trade.Stop:F5} already at/below breakeven={breakevenPrice:F5}");
+                        skipped++;
+                        continue;
+                    }
+                }
+
+                var linkedOrders = _sessionManager.FindLinkedOrders(trade.TradeId);
+                foreach (var ord in linkedOrders)
+                {
+                    if (ord.Type == "S" || ord.Type == "SE")
+                    {
+                        var delValueMap = factory.createValueMap();
+                        delValueMap.setString(O2GRequestParamsEnum.Command, Constants.Commands.DeleteOrder);
+                        delValueMap.setString(O2GRequestParamsEnum.OrderID, ord.OrderId);
+                        if (accountId != null) delValueMap.setString(O2GRequestParamsEnum.AccountID, accountId);
+                        var delRequest = factory.createOrderRequest(delValueMap);
+                        if (delRequest != null)
+                            _sessionManager.ResponseHandler.SendRequestAndWait(delRequest);
+                    }
+                }
+
+                var closeBuySell = trade.BuySell == Constants.Buy ? Constants.Sell : Constants.Buy;
+                var valueMap = factory.createValueMap();
+                valueMap.setString(O2GRequestParamsEnum.Command, Constants.Commands.CreateOrder);
+                valueMap.setString(O2GRequestParamsEnum.OrderType, Constants.Orders.Stop);
+                valueMap.setString(O2GRequestParamsEnum.TradeID, trade.TradeId);
+                valueMap.setString(O2GRequestParamsEnum.OfferID, trade.OfferId);
+                valueMap.setString(O2GRequestParamsEnum.BuySell, closeBuySell);
+                valueMap.setInt(O2GRequestParamsEnum.Amount, trade.Amount);
+                valueMap.setDouble(O2GRequestParamsEnum.Rate, breakevenPrice);
+                if (accountId != null) valueMap.setString(O2GRequestParamsEnum.AccountID, accountId);
+
+                var request = factory.createOrderRequest(valueMap);
+                if (request == null)
+                {
+                    Console.WriteLine($"error creating stop order for trade {trade.TradeId}: {factory.getLastError()}");
+                    skipped++;
+                    continue;
+                }
+
+                Console.WriteLine($"trade {trade.TradeId} ({trade.BuySell}): open={trade.OpenRate:F5} spread={spread:F5} breakeven={breakevenPrice:F5}");
+                var response = _sessionManager.ResponseHandler.SendRequestAndWait(request);
+                if (response != null)
+                {
+                    Console.WriteLine($"  stoploss set to {breakevenPrice:F5}");
+                    processed++;
+                }
+                else
+                {
+                    Console.WriteLine($"  failed to set stoploss");
+                    skipped++;
+                }
+            }
+
+            Console.WriteLine($"done: {processed} set, {skipped} skipped.");
+        }
+
+        private void TrailCommand(string[] args)
+        {
+            _trailManager ??= new TrailManager(_sessionManager);
+
+            if (args.Length == 0)
+            {
+                TrailPrintHelp();
+                return;
+            }
+
+            var sub = args[0].ToLower();
+            var subArgs = args.Length > 1 ? args[1..] : Array.Empty<string>();
+
+            switch (sub)
+            {
+                case "set":
+                    TrailSet(subArgs);
+                    break;
+                case "ls":
+                    TrailLs();
+                    break;
+                case "rm":
+                    TrailRm(subArgs);
+                    break;
+                case "on":
+                    _trailManager.StartScanning();
+                    break;
+                case "off":
+                    _trailManager.StopScanning();
+                    break;
+                case "status":
+                    Console.WriteLine($"[trail] scanner: {(_trailManager.IsScanning ? "running" : "stopped")}, rules: {_trailManager.ListRules().Count}");
+                    break;
+                default:
+                    Console.WriteLine($"unknown trail subcommand: {sub}");
+                    TrailPrintHelp();
+                    break;
+            }
+        }
+
+        private void TrailPrintHelp()
+        {
+            Console.WriteLine("usage: trail <subcommand>");
+            Console.WriteLine();
+            Console.WriteLine("subcommands:");
+            Console.WriteLine("  set <tradeId> <timeFrame> <method> <param>  -set trailing stop rule");
+            Console.WriteLine("  ls                                          -list all trail rules");
+            Console.WriteLine("  rm <tradeId>                                -remove trail rule");
+            Console.WriteLine("  on                                          -start trail scanner");
+            Console.WriteLine("  off                                         -stop trail scanner");
+            Console.WriteLine("  status                                      -show scanner status");
+            Console.WriteLine();
+            Console.WriteLine("timeFrame (minutes): 1, 5, 15, 30, 60, 240, 1440, 10080, 43200");
+            Console.WriteLine();
+            Console.WriteLine("methods:");
+            Console.WriteLine("  ema <period>    -trail by EMA (e.g. trail set 1234567 60 ema 21)");
+            Console.WriteLine("  sma <period>    -trail by SMA (e.g. trail set 1234567 60 sma 50)");
+            Console.WriteLine("  atr <multiplier>-trail by ATR*multiplier (e.g. trail set 7654321 60 atr 2)");
+            Console.WriteLine("  pip <distance>  -trail by pip distance (e.g. trail set 2222222 60 pip 35)");
+        }
+
+        private void TrailSet(string[] args)
+        {
+            if (args.Length < 4)
+            {
+                Console.WriteLine("usage: trail set <tradeId> <timeFrame> <method> <parameter>");
+                Console.WriteLine("  timeFrame (minutes): 1, 5, 15, 30, 60, 240, 1440, 10080, 43200");
+                Console.WriteLine("  methods: ema <period>, sma <period>, atr <multiplier>, pip <distance>");
+                return;
+            }
+
+            var tradeId = args[0];
+
+            if (!int.TryParse(args[1], out int timeFrame))
+            {
+                Console.WriteLine($"error: timeFrame must be a number, got '{args[1]}'.");
+                return;
+            }
+
+            var method = args[2].ToLower();
+
+            if (!double.TryParse(args[3], out double parameter))
+            {
+                Console.WriteLine($"error: parameter must be a number, got '{args[3]}'.");
+                return;
+            }
+
+            var rule = _trailManager!.SetRule(tradeId, timeFrame, method, parameter);
+            if (rule != null)
+            {
+                Console.WriteLine($"trail rule set: trade={rule.TradeId} {rule.SymbolName} tf={TimeFrameMapper.ToDisplay(rule.TimeFrame)} method={rule.Method} param={rule.Parameter}");
+            }
+        }
+
+        private void TrailLs()
+        {
+            var rules = _trailManager!.ListRules();
+            if (rules.Count == 0)
+            {
+                Console.WriteLine("no trail rules configured.");
+                return;
+            }
+
+            Console.WriteLine("\n=== Trail Rules ===");
+            Console.WriteLine($"{"TradeID",-12} {"Symbol",-12} {"TF",-5} {"Method",-8} {"Param",10}");
+            Console.WriteLine(new string('-', 47));
+            foreach (var r in rules)
+            {
+                Console.WriteLine($"{r.TradeId,-12} {r.SymbolName,-12} {TimeFrameMapper.ToDisplay(r.TimeFrame),-5} {r.Method,-8} {r.Parameter,10}");
+            }
+        }
+
+        private void TrailRm(string[] args)
+        {
+            if (args.Length < 1)
+            {
+                Console.WriteLine("usage: trail rm <tradeId>");
+                return;
+            }
+
+            var tradeId = args[0];
+            if (_trailManager!.RemoveRule(tradeId))
+            {
+                Console.WriteLine($"trail rule removed for trade {tradeId}.");
+            }
+            else
+            {
+                Console.WriteLine($"no trail rule found for trade {tradeId}.");
+            }
+        }
+
+        /// <summary>
         /// 获取第一个账户的 AccountID
         /// </summary>
         private string? GetFirstAccountId()
@@ -1202,6 +1467,12 @@ namespace FxcmCli
             Console.WriteLine("  sell [limit|stop] <instr> <amount> [rate] [stop] [limit]  -open sell order");
             Console.WriteLine("  close [<tradeId|orderId> [amount]|<instr>|all]            -close trade/order");
             Console.WriteLine("  modify <tradeId> stop=<X> [limit=<X>]                     -modify a trade");
+            Console.WriteLine("  breakeven, be [<tradeId>|<instr>]                         -set stoploss to breakeven (incl. spread)");
+            Console.WriteLine("  trail set <tradeId> <timeFrame> <method> <param>          -set trailing stop rule");
+            Console.WriteLine("  trail ls                                                  -list all trail rules");
+            Console.WriteLine("  trail rm <tradeId>                                        -remove trail rule");
+            Console.WriteLine("  trail on|off                                              -start/stop trail scanner");
+            Console.WriteLine("  trail status                                              -show trail scanner status");
             Console.WriteLine("  delete <orderId>                                          -delete an order");
             Console.WriteLine("  edit <orderId> [rate=X] [stop=X] [limit=X] [amount=X]     -edit an order");
 

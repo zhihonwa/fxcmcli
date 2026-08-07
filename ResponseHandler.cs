@@ -22,6 +22,8 @@ namespace FxcmCli
 
         public bool SuppressTableOutput { get; set; }
 
+        public bool SuppressRequestErrors { get; set; }
+
         public List<string>? OfferFilter { get; set; }
 
         public string? TradeInstrumentFilter { get; set; }
@@ -121,7 +123,7 @@ namespace FxcmCli
                     // Command response handled silently
                     break;
                 case O2GResponseType.MarketDataSnapshot:
-                    HandleMarketDataSnapshot(readerFactory, response);
+                    if (!SuppressTableOutput) HandleMarketDataSnapshot(readerFactory, response);
                     break;
                 default:
                     if (!SuppressTableOutput)
@@ -145,7 +147,8 @@ namespace FxcmCli
 
         public void onRequestFailed(string requestId, string error)
         {
-            Console.WriteLine($"Request failed: id={requestId}, error={error}");
+            if (!SuppressRequestErrors)
+                Console.WriteLine($"Request failed: id={requestId}, error={error}");
 
             lock (_requestEvents)
             {

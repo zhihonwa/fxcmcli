@@ -64,7 +64,7 @@ switch (command)
         break;
 
     case "v":
-        Console.WriteLine("version 1.1.4 by zhihonwa");
+        Console.WriteLine("version 1.2.0 by zhihonwa");
         break;
 
     default:
@@ -85,7 +85,7 @@ void RunSession(FxcmConfig config, int profileId = -1)
         return;
     }
 
-    Console.WriteLine("FXCM ForexConnect API CLI (C# v 1.1.4)");
+    Console.WriteLine("FXCM ForexConnect API CLI (C# v 1.2.0)");
 
     using var sessionManager = new SessionManager();
 
@@ -102,7 +102,7 @@ void RunSession(FxcmConfig config, int profileId = -1)
 
 void PrintHelp()
 {
-    Console.WriteLine("FXCM ForexConnect API CLI  v 1.1.4");
+    Console.WriteLine("FXCM ForexConnect API CLI  v 1.2.0");
     Console.WriteLine();
     Console.WriteLine("Usage:");
     Console.WriteLine("  fxcmcli add profile <name>      -create a new account profile");
