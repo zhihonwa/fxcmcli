@@ -32,6 +32,8 @@ namespace FxcmCli
         public string Method { get; set; } = "";
         [JsonPropertyName("parameter")]
         public double Parameter { get; set; }
+        [JsonPropertyName("interval")]
+        public int Interval { get; set; } = 2;
     }
 
     public static class TimeFrameMapper
@@ -75,6 +77,8 @@ namespace FxcmCli
     {
         [JsonPropertyName("trailRules")]
         public List<TrailRule> TrailRules { get; set; } = new();
+        [JsonPropertyName("quiet")]
+        public bool Quiet { get; set; }
     }
 
     public static class TrailIndicatorCalculator
@@ -146,6 +150,11 @@ namespace FxcmCli
         private Timer? _scanTimer;
         private bool _disposed;
         private readonly object _lock = new();
+        private int _defaultInterval = 2;
+
+        public int DefaultInterval => _defaultInterval;
+
+        public bool Quiet { get; set; }
 
         public TrailManager(SessionManager sessionManager)
         {
@@ -156,8 +165,9 @@ namespace FxcmCli
         public void StartScanning()
         {
             if (_scanTimer != null) return;
-            _scanTimer = new Timer(OnScanTick, null, TimeSpan.FromSeconds(1), TimeSpan.FromSeconds(1));
-            Console.WriteLine("[trail] scanner started (1s interval).");
+            var interval = TimeSpan.FromSeconds(_defaultInterval);
+            _scanTimer = new Timer(OnScanTick, null, interval, interval);
+            Console.WriteLine($"[trail] scanner started ({_defaultInterval}s interval).");
         }
 
         public void StopScanning()
@@ -169,7 +179,7 @@ namespace FxcmCli
 
         public bool IsScanning => _scanTimer != null;
 
-        public TrailRule? SetRule(string tradeId, int timeFrame, string method, double parameter)
+        public TrailRule? SetRule(string tradeId, int timeFrame, string method, double parameter, int interval)
         {
             var tradeInfo = _sessionManager.FindTradeInfo(tradeId);
             if (tradeInfo == null)
@@ -181,6 +191,12 @@ namespace FxcmCli
             if (!TimeFrameMapper.IsValid(timeFrame))
             {
                 Console.WriteLine($"error: invalid timeFrame '{timeFrame}'. valid: {string.Join(", ", TimeFrameMapper.ValidValues.OrderBy(x => x))}.");
+                return null;
+            }
+
+            if (interval <= 0)
+            {
+                Console.WriteLine($"error: interval must be a positive integer, got '{interval}'.");
                 return null;
             }
 
@@ -200,7 +216,8 @@ namespace FxcmCli
                 SymbolName = symbolName,
                 TimeFrame = timeFrame,
                 Method = trailMethod,
-                Parameter = parameter
+                Parameter = parameter,
+                Interval = interval
             };
 
             _rules[tradeId] = rule;
@@ -214,6 +231,16 @@ namespace FxcmCli
         public List<TrailRule> ListRules()
         {
             return new List<TrailRule>(_rules.Values);
+        }
+
+        public double GetCurrentStop(string tradeId)
+        {
+            return _lastSetStop.TryGetValue(tradeId, out var stop) ? stop : 0;
+        }
+
+        public void SaveSettings()
+        {
+            SaveRules();
         }
 
         public bool RemoveRule(string tradeId)
@@ -236,7 +263,7 @@ namespace FxcmCli
                 }
                 catch (Exception ex)
                 {
-                    Console.WriteLine($"[trail] scan error: {ex.Message}");
+                    if (!Quiet) Console.WriteLine($"[trail] scan error: {ex.Message}");
                 }
             }
         }
@@ -331,7 +358,7 @@ namespace FxcmCli
                         if (response != null)
                         {
                             _lastSetStop[tradeId] = newStop;
-                            Console.WriteLine($"[trail] {tradeId} stop {currentStop:F5} -> {newStop:F5}");
+                            if (!Quiet) Console.WriteLine($"[trail] {tradeId} stop {currentStop:F5} -> {newStop:F5}");
                         }
                     }
                 }
@@ -345,7 +372,7 @@ namespace FxcmCli
             {
                 _rules.TryRemove(tradeId, out _);
                 _lastSetStop.TryRemove(tradeId, out _);
-                Console.WriteLine($"[trail] removed rule for trade {tradeId} (trade no longer exists).");
+                if (!Quiet) Console.WriteLine($"[trail] removed rule for trade {tradeId} (trade no longer exists).");
             }
 
             if (tradesToRemove.Count > 0) SaveRules();
@@ -490,7 +517,7 @@ namespace FxcmCli
         {
             try
             {
-                var settings = new TrailSettings { TrailRules = new List<TrailRule>(_rules.Values) };
+                var settings = new TrailSettings { TrailRules = new List<TrailRule>(_rules.Values), Quiet = Quiet };
                 var json = JsonSerializer.Serialize(settings, TrailJsonContext.Default.TrailSettings);
                 File.WriteAllText(SettingsPath, json);
             }
@@ -507,6 +534,10 @@ namespace FxcmCli
                 if (!File.Exists(SettingsPath)) return;
                 var json = File.ReadAllText(SettingsPath);
                 var settings = JsonSerializer.Deserialize(json, TrailJsonContext.Default.TrailSettings);
+                if (settings != null)
+                {
+                    Quiet = settings.Quiet;
+                }
                 if (settings?.TrailRules != null)
                 {
                     foreach (var rule in settings.TrailRules)

@@ -1319,8 +1319,11 @@ namespace FxcmCli
                 case "off":
                     _trailManager.StopScanning();
                     break;
+                case "quiet":
+                    TrailQuiet(subArgs);
+                    break;
                 case "status":
-                    Console.WriteLine($"[trail] scanner: {(_trailManager.IsScanning ? "running" : "stopped")}, rules: {_trailManager.ListRules().Count}");
+                    Console.WriteLine($"[trail] scanner: {(_trailManager.IsScanning ? "running" : "stopped")}, rules: {_trailManager.ListRules().Count}, default interval: {_trailManager.DefaultInterval}s");
                     break;
                 default:
                     Console.WriteLine($"unknown trail subcommand: {sub}");
@@ -1334,14 +1337,16 @@ namespace FxcmCli
             Console.WriteLine("usage: trail <subcommand>");
             Console.WriteLine();
             Console.WriteLine("subcommands:");
-            Console.WriteLine("  set <tradeId> <timeFrame> <method> <param>  -set trailing stop rule");
-            Console.WriteLine("  ls                                          -list all trail rules");
-            Console.WriteLine("  rm <tradeId>                                -remove trail rule");
-            Console.WriteLine("  on                                          -start trail scanner");
-            Console.WriteLine("  off                                         -stop trail scanner");
-            Console.WriteLine("  status                                      -show scanner status");
+            Console.WriteLine("  set <tradeId> <timeFrame> <method> <param> [interval=2]  -set trailing stop rule");
+            Console.WriteLine("  ls                                                      -list all trail rules");
+            Console.WriteLine("  rm <tradeId>                                            -remove trail rule");
+            Console.WriteLine("  on                                                      -start trail scanner");
+            Console.WriteLine("  off                                                     -stop trail scanner");
+            Console.WriteLine("  quiet <on|off>                                          -suppress/enable background scan output");
+            Console.WriteLine("  status                                                  -show scanner status");
             Console.WriteLine();
             Console.WriteLine("timeFrame (minutes): 1, 5, 15, 30, 60, 240, 1440, 10080, 43200");
+            Console.WriteLine("interval (seconds, default 2): polling interval for this rule");
             Console.WriteLine();
             Console.WriteLine("methods:");
             Console.WriteLine("  ema <period>    -trail by EMA (e.g. trail set 1234567 60 ema 21)");
@@ -1354,9 +1359,10 @@ namespace FxcmCli
         {
             if (args.Length < 4)
             {
-                Console.WriteLine("usage: trail set <tradeId> <timeFrame> <method> <parameter>");
+                Console.WriteLine("usage: trail set <tradeId> <timeFrame> <method> <parameter> [interval=2]");
                 Console.WriteLine("  timeFrame (minutes): 1, 5, 15, 30, 60, 240, 1440, 10080, 43200");
                 Console.WriteLine("  methods: ema <period>, sma <period>, atr <multiplier>, pip <distance>");
+                Console.WriteLine("  interval (seconds, default 2): polling interval for this rule");
                 return;
             }
 
@@ -1376,10 +1382,20 @@ namespace FxcmCli
                 return;
             }
 
-            var rule = _trailManager!.SetRule(tradeId, timeFrame, method, parameter);
+            var interval = 2;
+            if (args.Length >= 5)
+            {
+                if (!int.TryParse(args[4], out interval))
+                {
+                    Console.WriteLine($"error: interval must be a positive integer, got '{args[4]}'.");
+                    return;
+                }
+            }
+
+            var rule = _trailManager!.SetRule(tradeId, timeFrame, method, parameter, interval);
             if (rule != null)
             {
-                Console.WriteLine($"trail rule set: trade={rule.TradeId} {rule.SymbolName} tf={TimeFrameMapper.ToDisplay(rule.TimeFrame)} method={rule.Method} param={rule.Parameter}");
+                Console.WriteLine($"trail rule set: trade={rule.TradeId} {rule.SymbolName} tf={TimeFrameMapper.ToDisplay(rule.TimeFrame)} method={rule.Method} param={rule.Parameter} interval={rule.Interval}s");
             }
         }
 
@@ -1393,12 +1409,35 @@ namespace FxcmCli
             }
 
             Console.WriteLine("\n=== Trail Rules ===");
-            Console.WriteLine($"{"TradeID",-12} {"Symbol",-12} {"TF",-5} {"Method",-8} {"Param",10}");
-            Console.WriteLine(new string('-', 47));
+            Console.WriteLine($"{"TradeID",-12} {"Symbol",-12} {"TF",-5} {"Method",-8} {"Param",10} {"Interval",9} {"currentStop",12}");
+            Console.WriteLine(new string('-', 68));
             foreach (var r in rules)
             {
-                Console.WriteLine($"{r.TradeId,-12} {r.SymbolName,-12} {TimeFrameMapper.ToDisplay(r.TimeFrame),-5} {r.Method,-8} {r.Parameter,10}");
+                var curStop = _trailManager.GetCurrentStop(r.TradeId);
+                var curStopStr = curStop > 0 ? curStop.ToString("F5") : "none";
+                Console.WriteLine($"{r.TradeId,-12} {r.SymbolName,-12} {TimeFrameMapper.ToDisplay(r.TimeFrame),-5} {r.Method,-8} {r.Parameter,10} {r.Interval + "s",-9} {curStopStr,12}");
             }
+        }
+
+        private void TrailQuiet(string[] args)
+        {
+            if (args.Length < 1)
+            {
+                Console.WriteLine($"usage: trail quiet <on|off>  (current: {(_trailManager!.Quiet ? "on" : "off")})");
+                return;
+            }
+
+            var arg = args[0].ToLower();
+            if (arg == "on") _trailManager!.Quiet = true;
+            else if (arg == "off") _trailManager!.Quiet = false;
+            else
+            {
+                Console.WriteLine($"error: expected on or off, got '{args[0]}'.");
+                return;
+            }
+
+            _trailManager!.SaveSettings();
+            Console.WriteLine($"trail quiet: {(_trailManager.Quiet ? "on" : "off")}");
         }
 
         private void TrailRm(string[] args)
@@ -1468,10 +1507,11 @@ namespace FxcmCli
             Console.WriteLine("  close [<tradeId|orderId> [amount]|<instr>|all]            -close trade/order");
             Console.WriteLine("  modify <tradeId> stop=<X> [limit=<X>]                     -modify a trade");
             Console.WriteLine("  breakeven, be [<tradeId>|<instr>]                         -set stoploss to breakeven (incl. spread)");
-            Console.WriteLine("  trail set <tradeId> <timeFrame> <method> <param>          -set trailing stop rule");
+            Console.WriteLine("  trail set <tradeId> <timeFrame> <method> <param> [interval=2] -set trailing stop rule");
             Console.WriteLine("  trail ls                                                  -list all trail rules");
             Console.WriteLine("  trail rm <tradeId>                                        -remove trail rule");
             Console.WriteLine("  trail on|off                                              -start/stop trail scanner");
+            Console.WriteLine("  trail quiet <on|off>                                      -suppress/enable background scan output");
             Console.WriteLine("  trail status                                              -show trail scanner status");
             Console.WriteLine("  delete <orderId>                                          -delete an order");
             Console.WriteLine("  edit <orderId> [rate=X] [stop=X] [limit=X] [amount=X]     -edit an order");
