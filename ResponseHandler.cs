@@ -7,11 +7,18 @@ using fxcore2;
 
 namespace FxcmCli
 {
+    public sealed record TradeEventInfo(string Kind, string TradeId, string Instrument, string BuySell, int Amount, double OpenRate, double CloseRate, double GrossPL);
+
     public class ResponseHandler : IO2GResponseListener
     {
         private readonly O2GSession _session;
         private readonly Dictionary<string, EventWaitHandle> _requestEvents = new();
         private readonly Dictionary<string, O2GResponse> _responses = new();
+
+        /// <summary>
+        /// 开仓/平仓事件（onTablesUpdates 实时触发；open 来自 Trades 插入，close 来自 ClosedTrades 插入）
+        /// </summary>
+        public event Action<TradeEventInfo>? TradeEventOccurred;
 
         /// <summary>
         /// 控制是否在 onTablesUpdates 中输出实时更新到控制台
@@ -206,17 +213,25 @@ namespace FxcmCli
                         }
                         break;
                     case O2GTableType.Trades:
+                        var trade = reader.getTradeRow(i);
                         if (LiveQuotesEnabled)
                         {
-                            var trade = reader.getTradeRow(i);
                             Console.WriteLine($"[TRADE] {trade.TradeID} {trade.BuySell} {trade.OfferID} Amount={trade.Amount} OpenRate={trade.OpenRate:F5}");
+                        }
+                        if (updateType == O2GTableUpdateType.Insert)
+                        {
+                            TradeEventOccurred?.Invoke(new TradeEventInfo("open", trade.TradeID, ResolveInstrument(trade.OfferID), trade.BuySell, trade.Amount, trade.OpenRate, 0, 0));
                         }
                         break;
                     case O2GTableType.ClosedTrades:
+                        var closedTrade = reader.getClosedTradeRow(i);
                         if (LiveQuotesEnabled)
                         {
-                            var closedTrade = reader.getClosedTradeRow(i);
                             Console.WriteLine($"[CLOSED] {closedTrade.TradeID} PL={closedTrade.GrossPL:F2}");
+                        }
+                        if (updateType == O2GTableUpdateType.Insert)
+                        {
+                            TradeEventOccurred?.Invoke(new TradeEventInfo("close", closedTrade.TradeID, ResolveInstrument(closedTrade.OfferID), closedTrade.BuySell, closedTrade.Amount, closedTrade.OpenRate, closedTrade.CloseRate, closedTrade.GrossPL));
                         }
                         break;
 

@@ -105,11 +105,11 @@ void PrintHelp()
     Console.WriteLine("FXCM ForexConnect API CLI  v 1.2.0");
     Console.WriteLine();
     Console.WriteLine("Usage:");
-    Console.WriteLine("  fxcmcli add profile <name>      -create a new account profile");
-    Console.WriteLine("  fxcmcli ls                      -list all saved profiles");
-    Console.WriteLine("  fxcmcli remove profile          -delete a profile");
-    Console.WriteLine("  fxcmcli login <profileId>       -login using a saved profile");
-    Console.WriteLine("  fxcmcli help, h                 -show this help message");
+    Console.WriteLine("  fxcmcli add profile <name>   -create a new account profile");
+    Console.WriteLine("  fxcmcli ls   -list all saved profiles");
+    Console.WriteLine("  fxcmcli remove profile   -delete a profile");
+    Console.WriteLine("  fxcmcli login <profileId>   -login using a saved profile");
+    Console.WriteLine("  fxcmcli help, h   -show this help message");
     Console.WriteLine();
 
     Console.WriteLine("=== Quick Start ===");

@@ -5,7 +5,7 @@
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <PlatformTarget>x64</PlatformTarget>
-    <Version>1.1.5</Version>
+    <Version>1.2.1</Version>
     <NoWarn>CA1416</NoWarn>
     <SelfContained>true</SelfContained>
     <PublishSingleFile>false</PublishSingleFile>
@@ -27,6 +27,12 @@
   <PropertyGroup Condition="'$(RuntimeIdentifier)' == ''">
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="FxcmCli.Web/**/*.cs" />
+    <None Remove="FxcmCli.Web/**" />
+    <Content Remove="FxcmCli.Web/**" />
+  </ItemGroup>
 
   <ItemGroup>
     <Reference Include="fxcore2">

@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <SelfContained>true</SelfContained>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <NoWarn>$(NoWarn);CA1416</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(RuntimeIdentifier)' == 'linux-x64'">
+    <DefineConstants>LINUX</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\SessionManager.cs" Link="Fxcm\SessionManager.cs" />
+    <Compile Include="..\TableManager.cs" Link="Fxcm\TableManager.cs" />
+    <Compile Include="..\ResponseHandler.cs" Link="Fxcm\ResponseHandler.cs" />
+    <Compile Include="..\ProfileManager.cs" Link="Fxcm\ProfileManager.cs" />
+    <Compile Include="..\FxcmConfig.cs" Link="Fxcm\FxcmConfig.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="fxcore2">
+      <HintPath>..\fxcore2.dll</HintPath>
+    </Reference>
+    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.7" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(RuntimeIdentifier)' == 'win-x64'">
+    <Content Include="..\libs\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+    <Content Include="..\libs\native\*.dll" CopyToOutputDirectory="PreserveNewest" Link="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

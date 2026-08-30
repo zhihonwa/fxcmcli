@@ -77,11 +77,11 @@ namespace FxcmCli
             Console.WriteLine("Usage: fxcmcli [options]");
             Console.WriteLine();
             Console.WriteLine("Options:");
-            Console.WriteLine("  -l, --login <account>     FXCM account login");
-            Console.WriteLine("  -p, --password <pass>     FXCM account password");
-            Console.WriteLine("  -u, --url <url>           Connection URL (default: http://www.fxcorporate.com/Hosts.jsp)");
-            Console.WriteLine("  -t, --type <type>         Connection type: Demo or Real (default: Demo)");
-            Console.WriteLine("  -h, --help                Show this help message");
+            Console.WriteLine("  -l, --login <account>   -FXCM account login");
+            Console.WriteLine("  -p, --password <pass>   -FXCM account password");
+            Console.WriteLine("  -u, --url <url>   -Connection URL (default: http://www.fxcorporate.com/Hosts.jsp)");
+            Console.WriteLine("  -t, --type <type>   -Connection type: Demo or Real (default: Demo)");
+            Console.WriteLine("  -h, --help   -Show this help message");
             Console.WriteLine();
             Console.WriteLine("Configuration can also be set in appsettings.json.");
         }

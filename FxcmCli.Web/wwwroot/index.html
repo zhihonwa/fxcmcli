@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0d1117">
+<title>fxcmcli web</title>
+<link rel="stylesheet" href="vendor/xterm.min.css">
+<link rel="stylesheet" href="style.css?v=20260826d">
+</head>
+<body>
+
+<div id="screen-login" class="screen">
+  <div class="login-card">
+    <div class="logo">fxcm<span>cli</span></div>
+    <div class="subtitle">web 终端</div>
+    <form id="form-login">
+      <input type="password" id="login-password" placeholder="访问密码" autocomplete="current-password" autofocus>
+      <button type="submit" id="btn-login">进 入</button>
+      <div id="login-error" class="error"></div>
+    </form>
+  </div>
+</div>
+
+<div id="screen-main" class="screen hidden">
+  <header>
+    <div class="brand">fxcm<span>cli</span></div>
+    <div class="header-title">fxcm&gt; 终端 · 会话常驻服务端</div>
+    <div id="session-chips"></div>
+    <div class="header-actions">
+      <button id="btn-new-session" title="新连接">＋</button>
+      <button id="btn-password" title="修改密码">&#128273;</button>
+      <button id="btn-logout" title="退出登录">&#9099;</button>
+    </div>
+  </header>
+
+  <main id="terminal-wrap">
+    <div id="terminal-host"></div>
+    <div id="conn-status" data-state="off"></div>
+    <div id="toast" class="hidden"></div>
+  </main>
+
+  <nav id="quickbar">
+    <div class="qb-label">查</div>
+    <div class="quick-scroll">
+      <button data-cmd="tr">tr</button>
+      <button data-cmd="of">of</button>
+      <button data-cmd="of all">of all</button>
+      <button data-cmd="acc">acc</button>
+      <button data-cmd="sum">sum</button>
+      <button data-cmd="ord">ord</button>
+      <button data-cmd="cl">cl</button>
+      <button data-cmd="status">status</button>
+      <button data-cmd="help">help</button>
+      <button data-cmd="close all" data-confirm="确认全部平仓？这是危险操作！">close all</button>
+    </div>
+    <div class="quick-utils">
+      <button id="btn-font-minus">A-</button>
+      <button id="btn-font-plus">A+</button>
+      <button id="btn-clear">清屏</button>
+    </div>
+    <div class="qb-divider"></div>
+    <div class="qb-row">
+      <div class="qb-label qb-trade-label">交</div>
+      <div class="quick-scroll" id="user-btns"></div>
+      <div class="quick-utils">
+        <button id="btn-tpl-manage" title="管理交易按钮">&#9881;</button>
+      </div>
+    </div>
+  </nav>
+</div>
+
+<div id="modal" class="hidden">
+  <div class="modal-card">
+    <h3 id="modal-title">选择账户 Profile</h3>
+    <div id="modal-body"></div>
+    <div class="modal-actions">
+      <button id="modal-add-profile" class="ghost">＋ 新建 Profile 向导</button>
+      <button id="modal-remove-profile" class="ghost danger">删除 Profile</button>
+      <button id="modal-close" class="ghost">关闭</button>
+    </div>
+  </div>
+</div>
+
+<div id="tpl-modal" class="hidden">
+  <div class="modal-card tpl-card">
+    <h3 id="tpl-title">命令参数</h3>
+    <div id="tpl-fields"></div>
+    <div id="tpl-preview" class="quote-line"></div>
+    <div class="modal-actions">
+      <button id="tpl-send" class="ghost primary">发送</button>
+      <button id="tpl-cancel" class="ghost">取消</button>
+    </div>
+  </div>
+</div>
+
+<div id="edit-modal" class="hidden">
+  <div class="modal-card tpl-card">
+    <h3>管理交易按钮</h3>
+    <div id="edit-list"></div>
+    <div class="modal-actions">
+      <button id="edit-add" class="ghost primary">＋ 添加模板</button>
+      <button id="edit-reset" class="ghost danger">恢复默认</button>
+      <button id="edit-done" class="ghost">完成</button>
+    </div>
+  </div>
+</div>
+
+<script src="vendor/xterm.min.js"></script>
+<script src="vendor/addon-fit.min.js"></script>
+<script src="app.js?v=20260826d"></script>
+</body>
+</html>

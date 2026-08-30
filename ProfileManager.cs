@@ -47,10 +47,15 @@ namespace FxcmCli
 
         public static AppSettings LoadSettings()
         {
-            if (!File.Exists(SettingsPath)) return new AppSettings();
+            return LoadSettingsFrom(SettingsPath);
+        }
+
+        public static AppSettings LoadSettingsFrom(string settingsPath)
+        {
+            if (!File.Exists(settingsPath)) return new AppSettings();
             try
             {
-                var json = File.ReadAllText(SettingsPath);
+                var json = File.ReadAllText(settingsPath);
                 var doc = JsonDocument.Parse(json);
                 if (doc.RootElement.TryGetProperty("profiles", out _))
                 {
@@ -171,18 +176,18 @@ namespace FxcmCli
                 return;
             }
 
-            Console.Write("Account Type (demo/real) [demo]: ");
+            Console.Write("Account Type (demo/real) [real]: ");
             var accountType = Console.ReadLine()?.Trim() ?? "";
-            if (string.IsNullOrEmpty(accountType)) accountType = "demo";
+            if (string.IsNullOrEmpty(accountType)) accountType = "real";
             if (accountType != "demo" && accountType != "real")
             {
                 Console.WriteLine("Error: Account type must be 'demo' or 'real'.");
                 return;
             }
 
-            Console.Write("Platform (MT4/TS2) [TS2]: ");
+            Console.Write("Platform (MT4/TS2) [MT4]: ");
             var platform = Console.ReadLine()?.Trim() ?? "";
-            if (string.IsNullOrEmpty(platform)) platform = "TS2";
+            if (string.IsNullOrEmpty(platform)) platform = "MT4";
 
             Console.Write("WatchList (comma-separated, e.g. EUR/USD,GBP/USD) [default]: ");
             var watchListInput = Console.ReadLine()?.Trim() ?? "";
@@ -297,6 +302,12 @@ namespace FxcmCli
 
         private static string ReadPassword()
         {
+            // Redirected input (e.g. web wrapper over pipes): fall back to plain line read
+            if (Console.IsInputRedirected)
+            {
+                return Console.ReadLine()?.TrimEnd('\r', '\n') ?? "";
+            }
+
             var sb = new StringBuilder();
             while (true)
             {

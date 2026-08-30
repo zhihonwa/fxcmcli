@@ -83,6 +83,9 @@ namespace FxcmCli
                         case "gi":
                             GetInfo(args);
                             break;
+                        case "calc":
+                            CalcCommand(args);
+                            break;
                         case "buy":
                             CreateOrder(Constants.Buy, args);
                             break;
@@ -1289,6 +1292,84 @@ namespace FxcmCli
             Console.WriteLine($"done: {processed} set, {skipped} skipped.");
         }
 
+        private void CalcCommand(string[] args)
+        {
+            if (args.Length < 4)
+            {
+                Console.WriteLine("usage: calc <instrument> <timeFrame> <indicator> <param>[, <indicator> <param> ...]");
+                Console.WriteLine("  timeFrame (minutes): 1, 5, 15, 30, 60, 240, 1440, 10080, 43200");
+                Console.WriteLine("  indicators: ema <period>, sma <period>, rsi <period>");
+                Console.WriteLine("  examples: calc EUR/USD 240 ema 200 | calc USD/CHF 15 ema 55, sma 55");
+                return;
+            }
+
+            var instrId = args[0];
+
+            if (!int.TryParse(args[1], out int timeFrame) || !TimeFrameMapper.IsValid(timeFrame))
+            {
+                Console.WriteLine($"error: invalid timeFrame '{args[1]}'. valid: {string.Join(", ", TimeFrameMapper.ValidValues.OrderBy(x => x))}.");
+                return;
+            }
+
+            var spec = string.Join(" ", args.Skip(2));
+            var indicators = new List<(string Name, int Period)>();
+            foreach (var seg in spec.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+            {
+                var parts = seg.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+                var name = parts[0].ToLower();
+                if (parts.Length != 2 || !int.TryParse(parts[1], out int period) || period <= 0)
+                {
+                    Console.WriteLine($"error: invalid indicator spec '{seg}'. expected: <ema|sma|rsi> <period>.");
+                    return;
+                }
+                if (name != "ema" && name != "sma" && name != "rsi")
+                {
+                    Console.WriteLine($"error: unknown indicator '{parts[0]}'. supported: ema, sma, rsi.");
+                    return;
+                }
+                indicators.Add((name, period));
+            }
+
+            var offerId = _sessionManager.FindOfferId(instrId);
+            if (offerId == null)
+            {
+                Console.WriteLine($"error: instrument '{instrId}' not found.");
+                return;
+            }
+
+            _trailManager ??= new TrailManager(_sessionManager);
+            var (closes, _) = _trailManager.GetHistoricalData(offerId, timeFrame);
+            if (closes == null || closes.Count == 0)
+            {
+                Console.WriteLine($"error: no historical data for {instrId} ({TimeFrameMapper.ToDisplay(timeFrame)}).");
+                return;
+            }
+
+            var (bid, _) = _sessionManager.GetOfferPrice(offerId);
+
+            Console.WriteLine($"\n=== Calc {instrId} ({TimeFrameMapper.ToDisplay(timeFrame)}) ===");
+            Console.WriteLine($"  {"current",-10}: {(bid > 0 ? bid.ToString("F5") : "n/a")}");
+            foreach (var (name, period) in indicators)
+            {
+                var value = name switch
+                {
+                    "ema" => TrailIndicatorCalculator.CalcEma(closes, period),
+                    "sma" => TrailIndicatorCalculator.CalcSma(closes, period),
+                    _ => TrailIndicatorCalculator.CalcRsi(closes, period)
+                };
+
+                if (value <= 0 && name != "rsi")
+                {
+                    Console.WriteLine($"  {name} {period,-8}: n/a (need at least {period} bars, got {closes.Count})");
+                }
+                else
+                {
+                    var formatted = name == "rsi" ? value.ToString("F2") : value.ToString("F5");
+                    Console.WriteLine($"  {name} {period,-8}: {formatted}");
+                }
+            }
+        }
+
         private void TrailCommand(string[] args)
         {
             _trailManager ??= new TrailManager(_sessionManager);
@@ -1489,43 +1570,47 @@ namespace FxcmCli
         {
             Console.WriteLine();
             Console.WriteLine("Query Commands:");
-            Console.WriteLine("  accounts, acc             -list account information");
-            Console.WriteLine("  offers, of                -list offers in watchlist");
-            Console.WriteLine("  of all                    -list all offers");
+            Console.WriteLine("  accounts, acc   -list account information");
+            Console.WriteLine("  offers, of   -list offers(symbols) in watchlist");
+            Console.WriteLine("  of all   -list all offers");
             Console.WriteLine("  of add <instr>|remove <instr>|clean");
-            Console.WriteLine("                            -add/remove/clear instrument(s) from watchlist");
-            Console.WriteLine("  orders, ord [instr]       -list pending orders (filter by instrument)");
-            Console.WriteLine("  trades, tr [instr]        -list open trades/positions (filter by instrument)");
-            Console.WriteLine("  closed, cl [instr] [num]  -list closed trades (filter by instrument, limit count)");
-            Console.WriteLine("  getinfo, gi <id>          -show details for a trade/order");
-            Console.WriteLine("  summary, sum              -list position summary by instrument");
+            Console.WriteLine("        -add/remove/clear instrument(s) from watchlist");
+            Console.WriteLine("  orders, ord [instr]   -list pending orders (filter by instrument)");
+            Console.WriteLine("  trades, tr [instr]   -list open trades/positions (filter by instrument)");
+            Console.WriteLine("  closed, cl [instr] [num]   -list closed trades (filter by instrument, count)");
+            Console.WriteLine("  getinfo, gi <id>   -show details for a trade/order");
+            Console.WriteLine("  summary, sum   -list position summary by instrument");
+            Console.WriteLine("  calc  <instrument> <timeFrame> <indicator> <param>[, <indicator> <param> ...]");
+            Console.WriteLine("        -calculate instrument's indicator value on specific timeframe");
 
             Console.WriteLine();
             Console.WriteLine("Trading Commands:");
-            Console.WriteLine("  buy [limit|stop] <instr> <amount> [rate] [stop] [limit]   -open buy order");
-            Console.WriteLine("  sell [limit|stop] <instr> <amount> [rate] [stop] [limit]  -open sell order");
-            Console.WriteLine("  close [<tradeId|orderId> [amount]|<instr>|all]            -close trade/order");
-            Console.WriteLine("  modify <tradeId> stop=<X> [limit=<X>]                     -modify a trade");
-            Console.WriteLine("  breakeven, be [<tradeId>|<instr>]                         -set stoploss to breakeven (incl. spread)");
-            Console.WriteLine("  trail set <tradeId> <timeFrame> <method> <param> [interval=2] -set trailing stop rule");
-            Console.WriteLine("  trail ls                                                  -list all trail rules");
-            Console.WriteLine("  trail rm <tradeId>                                        -remove trail rule");
-            Console.WriteLine("  trail on|off                                              -start/stop trail scanner");
-            Console.WriteLine("  trail quiet <on|off>                                      -suppress/enable background scan output");
-            Console.WriteLine("  trail status                                              -show trail scanner status");
-            Console.WriteLine("  delete <orderId>                                          -delete an order");
-            Console.WriteLine("  edit <orderId> [rate=X] [stop=X] [limit=X] [amount=X]     -edit an order");
+            Console.WriteLine("  buy [limit|stop] <instr> <amount> [rate] [stop] [limit]   -open buy trade");
+            Console.WriteLine("  sell [limit|stop] <instr> <amount> [rate] [stop] [limit]   -open sell trade");
+            Console.WriteLine("  close [<tradeId|orderId> [amount]|<instr>|all]   -close trade/order");
+            Console.WriteLine("  modify <tradeId> stop=<X> [limit=<X>]   -modify a trade");
+            Console.WriteLine("  edit <orderId> [rate=X] [stop=X] [limit=X] [amount=X]   -edit an order");
+            Console.WriteLine("  delete <orderId>   -delete an order");
+
+            Console.WriteLine("  breakeven, be [<tradeId>|<instr>]   -set stoploss to breakeven");
+            Console.WriteLine("  trail set <tradeId> <timeFrame> <method> <param> [interval=2   -set trailing rule");
+            Console.WriteLine("  trail    -list all trail rules");
+            Console.WriteLine("  trail rm <tradeId>   -remove trail rule");
+            Console.WriteLine("  trail on|off   -start/stop trail scanner");
+            Console.WriteLine("  trail quiet <on|off>   -suppress/enable background scan output");
+            Console.WriteLine("  trail status   -show trail scanner status");
+
 
             Console.WriteLine();
-            Console.WriteLine("Subscription Commands:");
-            Console.WriteLine("  sub <instrument>           -subscribe for trading (V/D -> T)");
-            Console.WriteLine("  unsub <instrument>         -unsubscribe (T -> V)");
+            Console.WriteLine("Subscription Commands(TS2):");
+            Console.WriteLine("  sub <instrument>   -subscribe for trading (V/D -> T)");
+            Console.WriteLine("  unsub <instrument>   -unsubscribe (T -> V)");
             
             Console.WriteLine();
             Console.WriteLine("Other Commands:");
-            Console.WriteLine("  status                      -show session status");
-            Console.WriteLine("  help, h                     -show this help message");
-            Console.WriteLine("  exit, quit, q               -exit this application");
+            Console.WriteLine("  status   -show session status");
+            Console.WriteLine("  help, h   -show this help message");
+            Console.WriteLine("  exit, quit, q   -exit this application");
 
         }
     }

@@ -28,5 +28,10 @@ Thumbs.db
 
 ## App config (contains credentials)
 appsettings.json
+
+## Web wrapper runtime data & deploy artifacts
+.deploy-out/
+FxcmCli.Web/data/
 # Added by code-review-graph
 .code-review-graph/
+.codegraph/

@@ -98,6 +98,104 @@ source ~/.bashrc
 
 > **注意**：Linux 版本使用 AES 加密存储密码（基于用户名+机器名生成密钥），而非 Windows DPAPI。同一 Linux 用户在同一机器上可正常解密。
 
+## Web 版（浏览器访问）
+
+`FxcmCli.Web` 将 CLI 包装为 Web 服务：在 Linux 服务器上常驻运行，PC/手机通过浏览器使用。包含两种操作界面：
+
+- **仪表盘**（Phase 2）：图形化行情/持仓/挂单/汇总表格、点击下单面板（市价/限价/止损单 + SL/TP）、一键平仓/保本/改单；报价经 WebSocket 实时推送并闪烁提示
+- **终端**：与本地 CLI 完全一致的 xterm.js 交互终端 + 移动端快捷命令栏
+
+### 常驻实时会话（优于 CLI 的关键能力）
+
+仪表盘「连接」后，FXCM 会话在**服务进程内**常驻：
+
+- 浏览器关闭/断网不影响连接，`trail` 追踪逻辑持续有效
+- 同一 Profile 全局仅一条 FXCM 连接（多设备打开页面共享）
+- FXCM 不允许同账号并发登录：实时会话存在时打开该 Profile 的终端会被拦截并提示
+
+### 架构
+
+```
+浏览器 ──HTTPS/WSS──> Caddy(443/TLS) ──> FxcmCli.Web(:8080, systemd)
+   │ 仪表盘: REST /api/live/* + WS /ws/live/*（进程内 SessionManager，共享源码链接编译）
+   │ 终端:   WS /ws/term/{id} → 子进程 fxcmcli login <id>
+                                       │ fxcore2 + .so (LD_LIBRARY_PATH=/opt/fxcmweb/cli)
+                                     FXCM
+```
+
+- 空闲超时（默认 30 分钟）自动回收**终端子进程**；实时会话不受此限制
+- 认证：口令 + Cookie（SameSite=Strict），登录失败限速；所有 API/WS 均要求已认证
+
+### 一键部署
+
+前置条件：
+- 本机安装 .NET 8 SDK 与 ssh/scp（Git Bash 自带）
+- SSH 密钥 `C:\Users\rockw\keys\zhihonwa.pem` 可登录服务器（默认 `ubuntu@ovm2.edmr.top`，具备 sudo 权限）
+- 服务器为 Ubuntu/Debian x86_64，云控制台安全组放行 TCP 80/443
+
+```bash
+# Git Bash 中执行；默认值已按当前环境配置好
+cd fxcmcli
+bash deploy/deploy.sh
+
+# 如需覆盖默认值（密钥/用户/域名/端口等）：
+SSH_KEY=C:/Users/rockw/keys/zhihonwa.pem SERVER_USER=ubuntu \
+APP_DIR=/opt/fxcmweb DOMAIN=ovm2.edmr.top WITH_CADDY=1 bash deploy/deploy.sh
+```
+
+脚本自动完成：linux-x64 自包含发布（CLI + Web）→ 打包 scp 上传 → 远端 `sudo` 安装 systemd 服务（专用系统用户 `fxcm`）→ 安装并配置 Caddy（自动 HTTPS/Let's Encrypt）→ 启动并输出初始密码。
+
+重复执行即增量升级（服务器上的 `appsettings.json` 与 `web/data/` 自动保留）。
+
+> **提示**：若 Git Bash 报 `UNPROTECTED PRIVATE KEY` 错误，在 PowerShell 执行一次：
+> `icacls C:\Users\rockw\keys\zhihonwa.pem /inheritance:r /grant:r "$env:USERNAME:R"`
+> 然后重试。
+
+### 首次使用
+
+1. 浏览器打开 `https://ovm2.edmr.top`
+2. 输入初始密码（部署输出中有；也可 `journalctl -u fxcmweb | grep '初始密码'` 查询）
+3. 右上角 🔑 **立即修改密码**，并在服务器删除 `web/data/initial-password.txt`
+4. 无 Profile 时点击「＋ 新建 Profile 向导」，直接在网页终端里按提示完成账号配置
+5. 仪表盘选择 Profile → 「连接」→ 实时行情/持仓即出，点「＋ 新订单」交易
+6. 终端 Tab 与 CLI 命令完全一致；底部快捷栏一键发送 `tr / of / acc / close all` 等
+
+### Live API（结构化接口摘要）
+
+| 端点 | 说明 |
+|------|------|
+| `GET /api/live/sessions` | 常驻会话列表及状态 |
+| `POST /api/live/{id}/connect` · `DELETE /api/live/{id}` | 建立 / 断开常驻连接 |
+| `GET /api/live/{id}/overview[?allOffers=1]` | 账户+行情+持仓+挂单+汇总 快照 |
+| `GET /api/live/{id}/info/{tradeId}` | 单笔详情（含 riskAmount/maxWin） |
+| `POST /api/live/{id}/order` | 下单 `{side,type,instrument,amount,rate?,stop?,limit?}` |
+| `POST /api/live/{id}/close` | 平仓 `{target: tradeId\|orderId\|品种\|"all", amount?}` |
+| `POST /api/live/{id}/modify` | 改 SL/TP `{tradeId,stop?,limit?}`（自动删旧建新） |
+| `POST /api/live/{id}/breakeven[?target=]` | 保本（含点差） |
+| `POST /api/live/{id}/orders/edit` · `DELETE /api/live/{id}/orders/{oid}` | 编辑/删除挂单 |
+| `POST /api/live/{id}/subscribe` | 品种订阅切换 `{instrument,on}` |
+| `WS /ws/live/{id}` | 推送 prices(1s)/accounts(3s)/trades(5s) |
+
+### 配置（环境变量）
+
+| 变量 | 默认 | 说明 |
+|------|------|------|
+| `FXCMCLI_BIN` | `<base>/../cli/fxcmcli` | fxcmcli 可执行文件路径 |
+| `FXCMCLI_SETTINGS` | `<cli目录>/appsettings.json` | Profile 配置文件 |
+| `FXCMWEB_PASSWORD` | （无） | 设置后覆盖存储的口令哈希 |
+| `FXCMWEB_IDLE_MINUTES` | `30` | 会话空闲回收时间 |
+| `FXCMWEB_DATA_DIR` | `<web>/data` | 口令哈希/密钥存放目录 |
+| `ASPNETCORE_URLS` | systemd 中设为 127.0.0.1:8080 | 监听地址 |
+
+### 本地开发/测试
+
+```bash
+dotnet build fxcmcli.sln -c Release
+pwsh test/smoke.ps1     # 冒烟测试：认证/WS流/进程退出检测/交互回环
+```
+
+Windows 下本地调试：设置 `FXCMCLI_BIN` 指向 `pub-win/fxcmcli.exe` 后运行 Web 项目即可。
+
 ## Quick Start
 
 > 还没有 Demo 账户？先去 [FXCM 注册](https://www.fxcm.com/uk/free-demo-account/) 一个。

@@ -133,6 +133,31 @@ namespace FxcmCli
             return atr;
         }
 
+        public static double CalcRsi(List<double> closes, int period)
+        {
+            if (closes.Count < period + 1 || period <= 0) return 0;
+            double avgGain = 0, avgLoss = 0;
+            for (int i = 1; i <= period; i++)
+            {
+                var diff = closes[i] - closes[i - 1];
+                if (diff > 0) avgGain += diff; else avgLoss -= diff;
+            }
+            avgGain /= period;
+            avgLoss /= period;
+            for (int i = period + 1; i < closes.Count; i++)
+            {
+                var diff = closes[i] - closes[i - 1];
+                var gain = diff > 0 ? diff : 0;
+                var loss = diff < 0 ? -diff : 0;
+                avgGain = (avgGain * (period - 1) + gain) / period;
+                avgLoss = (avgLoss * (period - 1) + loss) / period;
+            }
+            if (avgGain <= 0 && avgLoss <= 0) return 50;
+            if (avgLoss <= 0) return 100;
+            var rs = avgGain / avgLoss;
+            return 100 - 100 / (1 + rs);
+        }
+
         public static double PipToPrice(string instrument, double pips)
         {
             var isJpy = instrument.IndexOf("JPY", StringComparison.OrdinalIgnoreCase) >= 0;
@@ -438,7 +463,7 @@ namespace FxcmCli
             }
         }
 
-        private (List<double>? closes, List<(double High, double Low, double Close)>? bars) GetHistoricalData(string offerId, int timeFrame)
+        public (List<double>? closes, List<(double High, double Low, double Close)>? bars) GetHistoricalData(string offerId, int timeFrame)
         {
             var factory = _sessionManager.Session.getRequestFactory();
             if (factory == null) return (null, null);
